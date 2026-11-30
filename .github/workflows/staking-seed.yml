@@ -1,0 +1,52 @@
+name: Refresh staking snapshot
+
+# Once a day, after the 00:00 UTC staking reward credit, append new Arc events
+# to staking/seed.json so the staking page loads fast on a first visit.
+on:
+  schedule:
+    - cron: "40 0 * * *"
+  workflow_dispatch:
+    inputs:
+      full:
+        description: "Rebuild from the first staking block"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: staking-seed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build snapshot
+        run: python3 staking/build_seed.py ${{ inputs.full && '--full' || '' }}
+
+      - name: Commit if changed
+        id: commit
+        run: |
+          if git diff --quiet -- staking/seed.json; then
+            echo "No change in staking/seed.json"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add staking/seed.json
+          git commit -m "Refresh staking snapshot ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          git push
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Request a Pages build
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages build request failed; the push may still trigger one"

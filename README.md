@@ -12,4 +12,4 @@
 
 Страница: https://minysmoral.github.io/xten-premarket/staking/
 
-Снимок событий `staking/seed.json` ускоряет первую загрузку; обновить его: `python staking/build_seed.py`.
+Снимок событий `staking/seed.json` ускоряет первую загрузку. Его раз в сутки (00:40 UTC) дополняет GitHub Actions (`.github/workflows/staking-seed.yml`, можно запустить вручную во вкладке Actions). Вручную: `python staking/build_seed.py`, полная пересборка — с ключом `--full`.

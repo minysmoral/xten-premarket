@@ -3,7 +3,9 @@
 The page (staking/index.html) starts from this snapshot and reads newer blocks
 itself, so the snapshot only needs refreshing now and then to keep first visits fast.
 
-Usage: python build_seed.py   (public Arc RPC, no keys)
+Usage: python build_seed.py          continue from the existing seed.json
+       python build_seed.py --full   rebuild from the first staking block
+(public Arc RPC, no keys)
 """
 import json, os, re, sys, time, urllib.request, urllib.error
 
@@ -19,6 +21,7 @@ UNSTAKE = "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72"
 POOL_STATE = "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a"
 BUCKET = 1800                # history resolution in blocks (~15 min)
 CHUNK = 5000
+ANCHOR_STEP = 20000
 
 
 def rpc(method, params):
@@ -64,12 +67,40 @@ def block_ts(n):
     return int(rpc("eth_getBlockByNumber", [hex(n), False])["timestamp"], 16)
 
 
-def main():
-    head = int(rpc("eth_blockNumber", []), 16) - 5   # stay a few blocks behind the tip
-    stake_logs = logs(STAKING, [], STAKING_FROM, head)
-    claim_logs = logs(XTEN, [TRANSFER, "0x" + "0" * 24 + DISTRIBUTOR[2:]], AIRDROP_FROM, head)
+def load_previous(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            s = json.load(f)
+    except (OSError, ValueError):
+        return None
+    if s.get("v") != 1 or not isinstance(s.get("block"), int) or not s.get("anchors"):
+        return None
+    return s
 
-    shares, deposits, unstakes, history = {}, 0, 0, []
+
+def main():
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed.json")
+    full = "--full" in sys.argv[1:]
+    prev = None if full else load_previous(path)
+    head = int(rpc("eth_blockNumber", []), 16) - 5   # stay a few blocks behind the tip
+    if prev and prev["block"] >= head:
+        print(f"seed already at block {prev['block']}, nothing to do")
+        return 0
+
+    if prev:   # continue from the previous snapshot
+        start = prev["block"] + 1
+        shares = dict(prev["shares"])
+        deposits, unstakes = prev["deposits"], prev["unstakes"]
+        history, anchors = list(prev["history"]), list(prev["anchors"])
+        claims, claimed = prev["claims"], prev["claimed"]
+        stake_from = claim_from = start
+    else:      # full rebuild from the first staking and airdrop blocks
+        shares, deposits, unstakes, history, anchors, claims, claimed = {}, 0, 0, [], [], 0, 0.0
+        stake_from, claim_from = STAKING_FROM, AIRDROP_FROM
+
+    stake_logs = logs(STAKING, [], stake_from, head)
+    claim_logs = logs(XTEN, [TRANSFER, "0x" + "0" * 24 + DISTRIBUTOR[2:]], claim_from, head)
+
     for l in stake_logs:
         t, bn = l["topics"][0], int(l["blockNumber"], 16)
         if t == DEPOSIT:
@@ -89,10 +120,18 @@ def main():
             else:
                 history.append(point)
 
-    claimed = sum(int(l["data"], 16) for l in claim_logs) / 1e6
-    first = history[0][0] if history else STAKING_FROM
-    marks = list(range(first, head, 20000)) + [head]
-    anchors = [[n, block_ts(n)] for n in marks]
+    claims += len(claim_logs)
+    claimed += sum(int(l["data"], 16) for l in claim_logs) / 1e6
+
+    # block -> time anchors on a 20 000-block grid from the first one, plus one at the snapshot head
+    origin = anchors[0][0] if anchors else (history[0][0] if history else STAKING_FROM)
+    if len(anchors) > 1 and (anchors[-1][0] - origin) % ANCHOR_STEP:
+        anchors.pop()   # the previous snapshot's head anchor, off the grid
+    begin = anchors[-1][0] + ANCHOR_STEP if anchors else origin
+    for n in range(begin, head, ANCHOR_STEP):
+        anchors.append([n, block_ts(n)])
+    if anchors[-1][0] != head:
+        anchors.append([head, block_ts(head)])
 
     seed = {
         "v": 1,
@@ -101,18 +140,19 @@ def main():
         "anchors": anchors,
         "deposits": deposits,
         "unstakes": unstakes,
-        "claims": len(claim_logs),
+        "claims": claims,
         "claimed": round(claimed, 6),
         "shares": {a: round(v, 6) for a, v in sorted(shares.items()) if abs(v) > 1e-9},
         "history": history,
     }
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "seed.json")
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(seed, f, separators=(",", ":"))
     os.replace(tmp, path)
-    print(f"seed at block {head}: {deposits} deposits, {unstakes} unstake requests, "
-          f"{len(seed['shares'])} addresses, {len(history)} history points, {len(claim_logs)} claims")
+    print(f"seed at block {head} ({'full rebuild' if not prev else 'from block ' + str(stake_from)}): "
+          f"{deposits} deposits, {unstakes} unstake requests, {len(seed['shares'])} addresses, "
+          f"{len(history)} history points, {claims} claims")
+    return 0
 
 
 if __name__ == "__main__":
