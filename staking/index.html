@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Стейкинг XTEN в реальном времени по данным сети Arc: доля от циркулирующего предложения, адреса по лигам, динамика, раздача аирдропа.">
+<title>Стейкинг XTEN</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Crect x='7' y='18' width='4' height='7' rx='1' fill='white'/%3E%3Crect x='14' y='12' width='4' height='13' rx='1' fill='white'/%3E%3Crect x='21' y='7' width='4' height='18' rx='1' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Onest:wght@500;600;700&display=swap">
+<style>
+/* Layout: одна колонка 920px, как у страницы премаркета. Сверху главная доля и счётчик обновления,
+   под ней четыре цифры, дальше карточки: динамика, лиги, крупные адреса, награды, базы для доли, аирдроп. */
+:root {
+  color-scheme: light;
+  --page: #f4f6f9;
+  --surface: #ffffff;
+  --ink: #10141a;
+  --ink-2: #4a5361;
+  --muted: #667080;
+  --grid: #e4e8ee;
+  --axis: #c3cad4;
+  --border: rgba(16, 20, 26, 0.11);
+  --hover: rgba(16, 20, 26, 0.05);
+  --accent: #2a78d6;
+  --accent-track: #cde2fb;
+  --dim: #a3acb9;
+  --amber: #c98500;
+  --good: #16865a;
+  --warn: #b77400;
+  --bad: #b42b2b;
+  --tip-bg: #10141a;
+  --tip-fg: #f4f6f9;
+  --tip-fg-2: #b9c0cb;
+  --font-display: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --page: #0e1014; --surface: #171a20; --ink: #eef0f3; --ink-2: #b9c0cb; --muted: #8a94a3;
+    --grid: #262b33; --axis: #3a414c; --border: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.06);
+    --accent: #3f8ee8; --accent-track: #1c3558; --dim: #4d5562; --amber: #d99a1e;
+    --good: #3fbf86; --warn: #e0a43a; --bad: #f0807f;
+    --tip-bg: #eef0f3; --tip-fg: #10141a; --tip-fg-2: #4a5361;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --page: #0e1014; --surface: #171a20; --ink: #eef0f3; --ink-2: #b9c0cb; --muted: #8a94a3;
+  --grid: #262b33; --axis: #3a414c; --border: rgba(255, 255, 255, 0.10); --hover: rgba(255, 255, 255, 0.06);
+  --accent: #3f8ee8; --accent-track: #1c3558; --dim: #4d5562; --amber: #d99a1e;
+  --good: #3fbf86; --warn: #e0a43a; --bad: #f0807f;
+  --tip-bg: #eef0f3; --tip-fg: #10141a; --tip-fg-2: #4a5361;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 400 16px/1.55 var(--font-body);
+}
+[hidden] { display: none !important; }
+.wrap {
+  max-width: 920px;
+  margin-inline: auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: calc(36px + env(safe-area-inset-top, 0px)) calc(64px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+h1, h2, h3, p, ul, figure, table { margin: 0; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.01em; }
+h1 { font-size: clamp(1.75rem, 1.2rem + 2.6vw, 2.5rem); line-height: 1.1; font-weight: 700; }
+h2 { font-size: 1.3125rem; line-height: 1.25; font-weight: 600; }
+p { max-width: 68ch; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+strong { font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: 0.875em; }
+
+.eyebrow { font: 500 0.75rem/1.4 var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.note { font-size: 0.8125rem; line-height: 1.5; color: var(--muted); }
+
+/* head */
+.head { display: flex; flex-direction: column; gap: 14px; }
+.toprow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.status { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--ink-2); min-width: 0; }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); flex: none; }
+.status[data-state="live"] .dot { background: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 22%, transparent); }
+.status[data-state="loading"] .dot { background: var(--warn); }
+.status[data-state="error"] .dot { background: var(--bad); }
+.btn {
+  font: 500 0.8125rem/1 var(--font-body); color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 6px; padding: 7px 11px; cursor: pointer;
+}
+.btn:hover { background: var(--hover); }
+.btn:disabled { opacity: 0.55; cursor: default; }
+
+.hero { display: flex; flex-direction: column; gap: 10px; }
+.hero-figure { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.hero-pct { font: 700 clamp(3.25rem, 2.2rem + 5vw, 5rem)/1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.hero-cap { font-size: clamp(1rem, 0.95rem + 0.4vw, 1.1875rem); color: var(--ink-2); max-width: 30ch; line-height: 1.35; }
+.meter { height: 10px; border-radius: 5px; background: var(--accent-track); overflow: hidden; max-width: 640px; }
+.meter > span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 5px; transition: width 0.6s ease; }
+.lead { font-size: 1.0625rem; color: var(--ink); max-width: 64ch; }
+
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 20px; }
+.kpi { border-top: 1px solid var(--axis); padding-top: 12px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kpi-label { font-size: 0.8125rem; color: var(--ink-2); }
+.kpi-value { font: 600 1.625rem/1.15 var(--font-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.kpi-sub { font-size: 0.8125rem; color: var(--muted); }
+
+section { display: flex; flex-direction: column; gap: 14px; }
+.sec-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 16px; }
+.sec-head > div:not(.seg) { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 16px; min-width: 0; }
+
+/* chart */
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 7px; padding: 2px; background: var(--surface); }
+.seg button { font: 500 0.8125rem/1 var(--font-body); color: var(--ink-2); background: transparent; border: 0; border-radius: 5px; padding: 7px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.chart { position: relative; min-width: 0; }
+.chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.chart .grid { stroke: var(--grid); stroke-width: 1; }
+.chart .axis { stroke: var(--axis); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font: 400 11px var(--font-body); font-variant-numeric: tabular-nums; }
+.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .area { fill: var(--accent); fill-opacity: 0.12; stroke: none; }
+.chart .end { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.chart .cursor { stroke: var(--axis); stroke-width: 1; stroke-dasharray: 3 3; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--tip-bg); color: var(--tip-fg);
+  border-radius: 6px; padding: 6px 9px; font-size: 0.8125rem; line-height: 1.35; white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 10px)); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+.tip small { display: block; color: var(--tip-fg-2); font-size: 0.75rem; }
+.chart-empty { padding: 48px 0; text-align: center; color: var(--muted); font-size: 0.875rem; }
+
+/* tables */
+.tbl-wrap { overflow-x: auto; min-width: 0; }
+table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.02em; padding: 0 10px 8px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { padding: 9px 10px; border-bottom: 1px solid var(--grid); vertical-align: middle; font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+th:first-child, td:first-child { padding-left: 0; }
+th:last-child, td:last-child { padding-right: 0; }
+.r { text-align: right; white-space: nowrap; }
+.league { font-weight: 600; white-space: nowrap; }
+.bar { display: flex; align-items: center; gap: 8px; min-width: 150px; }
+.bar-track { flex: 1; height: 8px; background: var(--accent-track); border-radius: 4px; overflow: hidden; }
+.bar-track > span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.bar-val { width: 3.6em; text-align: right; color: var(--ink-2); flex: none; }
+.addr { font-family: var(--font-mono); font-size: 0.8125rem; white-space: nowrap; }
+td:has(> .addr) { white-space: nowrap; }
+.tag { display: inline-block; font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.03em; color: var(--ink-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 6px; vertical-align: 1px; }
+
+/* small figure rows */
+.figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.fig { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fig-label { font-size: 0.8125rem; color: var(--ink-2); }
+.fig-value { font: 600 1.25rem/1.2 var(--font-body); font-variant-numeric: tabular-nums; }
+.fig-sub { font-size: 0.8125rem; color: var(--muted); }
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 600; border-radius: 999px; padding: 2px 8px; border: 1px solid currentColor; }
+.pill.wait { color: var(--warn); }
+.pill.ok { color: var(--good); }
+
+/* airdrop bar */
+.stack { display: flex; height: 22px; border-radius: 6px; overflow: hidden; background: var(--grid); }
+.stack > span { display: block; height: 100%; }
+.stack .s-users { background: var(--accent); }
+.stack .s-desk { background: var(--amber); }
+.stack .s-left { background: var(--dim); }
+.legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.legend .fig-label::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
+
+details { border-top: 1px solid var(--axis); padding-top: 12px; }
+summary { cursor: pointer; font-weight: 600; font-family: var(--font-display); }
+.method { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 0.9375rem; color: var(--ink-2); }
+.method ul { padding-left: 1.15em; display: flex; flex-direction: column; gap: 6px; }
+.method .addr { overflow-wrap: anywhere; }
+footer { display: flex; flex-direction: column; gap: 6px; }
+
+@media (max-width: 720px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figs, .legend { grid-template-columns: minmax(0, 1fr); }
+  .wrap { gap: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meter > span { transition: none; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+
+  <header class="head">
+    <div class="toprow">
+      <span class="eyebrow">Extended · сеть Arc · онлайн</span>
+      <div class="toprow" style="gap:10px">
+        <span class="status" id="status" data-state="loading" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">Загружаю данные…</span></span>
+        <button class="btn" id="refresh" type="button">Обновить</button>
+      </div>
+    </div>
+    <h1>Стейкинг XTEN</h1>
+    <div class="hero">
+      <div class="hero-figure">
+        <span class="hero-pct" id="hero-pct">…</span>
+        <span class="hero-cap">циркулирующего предложения XTEN сейчас в стейке</span>
+      </div>
+      <div class="meter" aria-hidden="true"><span id="hero-meter"></span></div>
+      <p class="lead" id="lead">Данные читаются прямо из блокчейна Arc и обновляются раз в минуту.</p>
+    </div>
+  </header>
+
+  <div class="kpis">
+    <div class="kpi"><span class="kpi-label">В стейке</span><span class="kpi-value" id="k-staked">…</span><span class="kpi-sub" id="k-staked-sub">XTEN</span></div>
+    <div class="kpi"><span class="kpi-label">Стейкеров</span><span class="kpi-value" id="k-stakers">…</span><span class="kpi-sub" id="k-stakers-sub">адресов со стейком</span></div>
+    <div class="kpi"><span class="kpi-label">Доходность по формуле</span><span class="kpi-value" id="k-apr">…</span><span class="kpi-sub">годовых, 3% × √(150 млн / стейк)</span></div>
+    <div class="kpi"><span class="kpi-label">Аирдроп выдан</span><span class="kpi-value" id="k-airdrop">…</span><span class="kpi-sub" id="k-airdrop-sub">из 300 млн XTEN</span></div>
+  </div>
+
+  <section>
+    <div class="sec-head">
+      <div>
+        <h2>Как рос стейк</h2>
+        <p class="note">Каждая точка — состояние пула после стейка или заявки на вывод, не чаще раза в 15 минут. Время по часам вашего браузера.</p>
+      </div>
+      <div class="seg" role="group" aria-label="Что показать на графике">
+        <button type="button" id="mode-staked" aria-pressed="true">XTEN в стейке</button>
+        <button type="button" id="mode-stakers" aria-pressed="false">Адресов</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="chart" id="chart"><div class="chart-empty">Загружаю историю…</div></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div>
+        <h2>Адреса по лигам</h2>
+        <p class="note">Лига зависит от застейканного количества на кошельке и даёт скидку на торговую комиссию Extended. Один адрес — один кошелёк, у одного человека их может быть несколько.</p>
+      </div>
+    </div>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>Лига</th><th class="r">Порог, XTEN</th><th class="r">Скидка</th><th class="r">Адресов</th><th class="r">XTEN</th><th>Доля стейка</th></tr></thead>
+        <tbody id="leagues"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div>
+        <h2>Крупнейшие стейкеры</h2>
+        <p class="note">Десять адресов с наибольшим стейком. Ссылки ведут в обозреватель Arc.</p>
+      </div>
+    </div>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Адрес</th><th class="r">XTEN</th><th>Доля стейка</th></tr></thead>
+        <tbody id="top"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div>
+        <h2>Награды и вывод</h2>
+        <p class="note">Награды платятся из резерва в 150 млн XTEN раз в сутки в 00:00 UTC и увеличивают стоимость доли в пуле. Вывод идёт через очередь 7 дней.</p>
+      </div>
+    </div>
+    <div class="card figs">
+      <div class="fig"><span class="fig-label">Выплачено наград</span><span class="fig-value" id="r-paid">…</span><span class="fig-sub" id="r-paid-sub">из резерва 150 млн</span></div>
+      <div class="fig"><span class="fig-label">Стоимость доли в пуле</span><span class="fig-value" id="r-ratio">…</span><span class="fig-sub" id="r-ratio-sub">XTEN за одну долю</span></div>
+      <div class="fig"><span class="fig-label">В очереди на вывод</span><span class="fig-value" id="r-queue">…</span><span class="fig-sub" id="r-queue-sub">XTEN</span></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div>
+        <h2>Доля стейка от разных баз</h2>
+        <p class="note">Циркулирующее предложение официально не публикуется, поэтому оно посчитано по балансам кошельков. Остальные строки — для сравнения.</p>
+      </div>
+    </div>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>База</th><th class="r">XTEN</th><th class="r">В стейке</th></tr></thead>
+        <tbody id="bases"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div>
+        <h2>Раздача аирдропа</h2>
+        <p class="note" id="a-note">300 млн XTEN выдаются на аккаунты Extended тем, кто принял условия. Срок — до 23:59 UTC 31 декабря 2026, остаток потом уходит в Ecosystem Fund.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="stack" aria-hidden="true"><span class="s-users" id="a-bar-users"></span><span class="s-desk" id="a-bar-desk"></span><span class="s-left" id="a-bar-left"></span></div>
+      <div class="legend">
+        <div class="fig" style="--c: var(--accent)"><span class="fig-label">Дошло до людей</span><span class="fig-value" id="a-users">…</span><span class="fig-sub" id="a-users-sub"></span></div>
+        <div class="fig" style="--c: var(--amber)"><span class="fig-label">Доля деска Extended</span><span class="fig-value" id="a-desk">…</span><span class="fig-sub">ушла в Ecosystem Fund</span></div>
+        <div class="fig" style="--c: var(--dim)"><span class="fig-label">Ещё не выдано</span><span class="fig-value" id="a-left">…</span><span class="fig-sub" id="a-left-sub"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <details>
+    <summary>Как это считается</summary>
+    <div class="method">
+      <ul>
+        <li><strong>В стейке</strong> — <span class="mono">totalAssets()</span> пула стейкинга: активный стейк без токенов в очереди на вывод.</li>
+        <li><strong>Циркулирующее предложение</strong> — 1 млрд XTEN минус балансы кошельков команды и инвесторов, резерва наград, Ecosystem Fund и нерозданный остаток аирдропа. Токены, переведённые в другие сети через CCTP, считаются циркулирующими; сожжённые от них пока не отличаются.</li>
+        <li><strong>Адреса и лиги</strong> — по событиям стейка и заявок на вывод: доли каждого адреса, умноженные на текущую стоимость доли.</li>
+        <li><strong>Доходность</strong> — по формуле из документации Extended при текущем стейке. Реальную ставку Extended фиксирует в 00:00 UTC по стейку на тот момент.</li>
+        <li><strong>Аирдроп</strong> — переводы с адреса раздачи на контракт Extended, по одному на заявку. Из выданного вычтена доля деска Extended (17 384 355 XTEN), которую Extended перевёл в Ecosystem Fund.</li>
+        <li>Кому принадлежат кошельки, определено по переводам из генезиса: суммы 500 / 300 / 150 / 50 млн совпадают с токеномикой Extended.</li>
+      </ul>
+      <p>Кошельки и контракты:</p>
+      <ul id="addr-list"></ul>
+      <p class="note" id="sync-note"></p>
+    </div>
+  </details>
+
+  <footer>
+    <p class="note">Источник — публичный RPC сети Arc, браузер читает его напрямую. Страница не связана с Extended и не является инвестиционной рекомендацией.</p>
+    <p class="note"><a href="../">Оценка XTEN на премаркете</a> · <a href="https://docs.extended.exchange/extended-resources/xten/staking" rel="noopener">Документация Extended о стейкинге</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var RPC = "https://rpc.mainnet.arc.io";
+  var EXPLORER = "https://explorer.arc.io/address/";
+  var A = {
+    xten: "0x10dedcbc9601aec2a941edbb4d13fca7fc820f38",
+    staking: "0x10dede5c643bb96759edfe6c482ae9ab25588cf1",
+    pool: "0x9c6374250ed72d159a6225547637f903626d1b0f",
+    distributor: "0xadf7147200edafeda05c06fcbaf823edb8d5f839",
+    team: "0x411f0f615960ed0f0c17508e966c35dbbd89ed1c",
+    emissions: "0x86a95796a7f5e53f61e1d806f2265d73a29e4848",
+    ecosystem: "0x970460d10fc49dbe0f979e3400a005cbfbeb64a2",
+    extended: "0x4445aacacc2de174b77b37eb27529ce0b36bc580"
+  };
+  var ADDR_LABELS = [
+    ["xten", "Токен XTEN"], ["staking", "Контракт стейкинга"], ["pool", "Пул стейкинга"],
+    ["distributor", "Адрес раздачи аирдропа"], ["team", "Команда и инвесторы (500 млн)"],
+    ["emissions", "Резерв наград (150 млн)"], ["ecosystem", "Ecosystem Fund"], ["extended", "Контракт Extended, принимает аирдроп"]
+  ];
+  var T = {
+    transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+    deposit: "0xb4df2acd396a7d7e6dbe05eaabef99dc19c288853ac689765e0622ed5cb50a91",
+    unstake: "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72",
+    pool: "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a"
+  };
+  var STAKING_FROM = 33600999, AIRDROP_FROM = 33400000;
+  var SUPPLY = 1e9, AIRDROP = 3e8, RESERVE = 1.5e8, DESK = 17384355;
+  var BUCKET = 1800, CHUNK = 5000, ANCHOR_EVERY = 20000, LIVE_MIN = 1e-6;
+  var DEADLINE = Date.UTC(2026, 11, 31, 23, 59, 0);
+  var REFRESH_MS = 60000;
+  var STORE_KEY = "xten-staking-state-v1";
+  var LEAGUES = [
+    { name: "King", min: 5e6, disc: "30%" }, { name: "Queen", min: 5e5, disc: "20%" },
+    { name: "Rook", min: 5e4, disc: "15%" }, { name: "Knight", min: 5e3, disc: "10%" },
+    { name: "Pawn", min: 500, disc: "5%" }, { name: "Без лиги", min: 0, disc: "—" }
+  ];
+
+  var state = null;          // event-derived data, starts from seed.json
+  var live = null;           // last balances read
+  var mode = "staked";
+  var busy = false, lastOk = 0, lastError = null, timer = null;
+
+  // ---------- helpers ----------
+  function $(id) { return document.getElementById(id); }
+  function setText(id, s) { var el = $(id); if (el) el.textContent = s; }
+  function fmt(n, d) { return n.toLocaleString("ru-RU", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+  function fmtM(n, d) { return fmt(n / 1e6, d == null ? 2 : d) + " млн"; }
+  function fmtPct(x, d) { return fmt(x * 100, d == null ? 1 : d) + "%"; }
+  function fmtXten(n) { return n >= 1e6 ? fmtM(n) : fmt(n); }
+  function plural(n, one, few, many) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+  function pad32(addr) { return "0x" + "0".repeat(24) + addr.slice(2); }
+  function word(data, i) { return BigInt("0x" + (data.slice(2 + i * 64, 2 + (i + 1) * 64) || "0")); }
+  function units(big, decimals) {
+    var scale = 10n ** BigInt(decimals - 6);
+    return Number(big / scale) / 1e6;
+  }
+  function hexNum(h) { return parseInt(h, 16); }
+  function shortAddr(a) { return a.slice(0, 6) + "…" + a.slice(-4); }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ---------- RPC ----------
+  var rpcId = 1;
+  async function post(body) {
+    var lastErr;
+    for (var attempt = 0; attempt < 6; attempt++) {
+      var ctrl = new AbortController();
+      var to = setTimeout(function () { ctrl.abort(); }, 25000);
+      try {
+        var res = await fetch(RPC, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl.signal });
+        clearTimeout(to);
+        if (res.status === 429 || res.status >= 500) { lastErr = new Error("RPC HTTP " + res.status); await sleep(1500 * (attempt + 1)); continue; }
+        if (!res.ok) throw new Error("RPC HTTP " + res.status);
+        return await res.json();
+      } catch (e) {
+        clearTimeout(to);
+        lastErr = e;
+        await sleep(1200 * (attempt + 1));
+      }
+    }
+    throw lastErr || new Error("RPC недоступен");
+  }
+  async function rpc(method, params) {
+    var r = await post({ jsonrpc: "2.0", id: rpcId++, method: method, params: params });
+    if (r.error) { var e = new Error(r.error.message || "RPC error"); e.rpc = r.error; throw e; }
+    return r.result;
+  }
+  async function batch(calls) {
+    var body = calls.map(function (c) { return { jsonrpc: "2.0", id: rpcId++, method: c[0], params: c[1] }; });
+    var res = await post(body);
+    if (!Array.isArray(res)) throw new Error("RPC: неожиданный ответ");
+    var byId = {};
+    res.forEach(function (r) { byId[r.id] = r; });
+    return body.map(function (b) {
+      var r = byId[b.id];
+      if (!r || r.error) throw new Error((r && r.error && r.error.message) || "RPC error");
+      return r.result;
+    });
+  }
+  function call(to, data, tag) { return ["eth_call", [{ to: to, data: data }, tag]]; }
+  function balanceOf(addr, tag) { return call(A.xten, "0x70a08231" + pad32(addr).slice(2), tag); }
+
+  async function getLogs(filter, from, to) {
+    var out = [];
+    var b = from;
+    while (b <= to) {
+      var e = Math.min(b + CHUNK - 1, to);
+      for (;;) {
+        try {
+          var f = Object.assign({}, filter, { fromBlock: "0x" + b.toString(16), toBlock: "0x" + e.toString(16) });
+          out = out.concat(await rpc("eth_getLogs", [f]));
+          break;
+        } catch (err) {
+          var m = /range (\d+)-(\d+)/.exec((err.rpc && err.rpc.message) || err.message || "");
+          if (!m) throw err;
+          e = parseInt(m[2], 10);
+        }
+      }
+      b = e + 1;
+    }
+    return out;
+  }
+
+  // ---------- state ----------
+  function countStakers(shares) {
+    var n = 0;
+    for (var a in shares) if (shares[a] > LIVE_MIN) n++;
+    return n;
+  }
+  function addShares(a, delta) {
+    var before = (state.shares[a] || 0) > LIVE_MIN;
+    state.shares[a] = (state.shares[a] || 0) + delta;
+    var after = state.shares[a] > LIVE_MIN;
+    state.stakers += (after ? 1 : 0) - (before ? 1 : 0);
+  }
+  function applyStakingLog(l) {
+    var t = l.topics[0], bn = hexNum(l.blockNumber);
+    if (t === T.deposit) {
+      addShares("0x" + l.topics[2].slice(-40), units(word(l.data, 1), 18));
+      state.deposits++;
+    } else if (t === T.unstake) {
+      addShares("0x" + l.topics[2].slice(-40), -units(word(l.data, 0), 18));
+      state.unstakes++;
+    } else if (t === T.pool) {
+      var point = [bn, units(word(l.data, 0), 6), units(word(l.data, 1), 18), state.stakers];
+      var h = state.history, last = h[h.length - 1];
+      if (last && Math.floor(last[0] / BUCKET) === Math.floor(bn / BUCKET)) h[h.length - 1] = point;
+      else h.push(point);
+    }
+  }
+  function sortLogs(logs) {
+    return logs.sort(function (x, y) { return (hexNum(x.blockNumber) - hexNum(y.blockNumber)) || (hexNum(x.logIndex) - hexNum(y.logIndex)); });
+  }
+  function emptyState() {
+    return { v: 1, block: STAKING_FROM - 1, claimsBlock: AIRDROP_FROM - 1, ts: 0, anchors: [], deposits: 0, unstakes: 0, claims: 0, claimed: 0, shares: {}, history: [], stakers: 0 };
+  }
+  function normalize(s) {
+    if (!s || s.v !== 1 || typeof s.block !== "number" || !s.shares || !Array.isArray(s.history)) return null;
+    if (typeof s.claimsBlock !== "number") s.claimsBlock = s.block;
+    s.stakers = countStakers(s.shares);
+    return s;
+  }
+  function loadStored() {
+    try { return normalize(JSON.parse(localStorage.getItem(STORE_KEY) || "null")); } catch (e) { return null; }
+  }
+  function saveStored() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ }
+  }
+  async function loadSeed() {
+    try {
+      var r = await fetch("seed.json", { cache: "no-cache" });
+      if (!r.ok) return null;
+      return normalize(await r.json());
+    } catch (e) { return null; }
+  }
+
+  function tsOf(block) {
+    var a = state.anchors;
+    if (!a.length) return 0;
+    if (a.length === 1) return a[0][1] + (block - a[0][0]) * 0.5066;
+    var lo = 0, hi = a.length - 1;
+    if (block <= a[0][0]) { lo = 0; hi = 1; }
+    else if (block >= a[hi][0]) { lo = hi - 1; }
+    else {
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (a[mid][0] <= block) lo = mid; else hi = mid; }
+    }
+    var p = a[lo], q = a[lo === hi ? hi : lo + 1] || a[hi];
+    if (q[0] === p[0]) return p[1];
+    return p[1] + (block - p[0]) * (q[1] - p[1]) / (q[0] - p[0]);
+  }
+
+  async function syncEvents(head, headTs, onProgress) {
+    var from = state.block + 1, cfrom = state.claimsBlock + 1;
+    var tasks = [];
+    for (var b = from; b <= head; b += CHUNK) tasks.push({ kind: "stake", from: b, to: Math.min(b + CHUNK - 1, head) });
+    for (var c = cfrom; c <= head; c += CHUNK) tasks.push({ kind: "claim", from: c, to: Math.min(c + CHUNK - 1, head) });
+    var results = new Array(tasks.length), next = 0, done = 0;
+    async function worker() {
+      while (next < tasks.length) {
+        var i = next++, t = tasks[i];
+        var filter = t.kind === "stake" ? { address: A.staking } : { address: A.xten, topics: [T.transfer, pad32(A.distributor)] };
+        results[i] = await getLogs(filter, t.from, t.to);
+        done++;
+        if (onProgress && tasks.length > 3) onProgress(done / tasks.length);
+      }
+    }
+    var workers = [];
+    for (var w = 0; w < Math.min(2, tasks.length); w++) workers.push(worker());
+    await Promise.all(workers);
+
+    var stakeLogs = [], claimLogs = [];
+    tasks.forEach(function (t, i) {
+      var target = t.kind === "stake" ? stakeLogs : claimLogs;
+      for (var j = 0; j < results[i].length; j++) target.push(results[i][j]);
+    });
+    sortLogs(stakeLogs).forEach(applyStakingLog);
+    claimLogs.forEach(function (l) { state.claims++; state.claimed += units(BigInt(l.data), 6); });
+    state.block = Math.max(state.block, head);
+    state.claimsBlock = Math.max(state.claimsBlock, head);
+    var lastA = state.anchors[state.anchors.length - 1];
+    if (!lastA || head - lastA[0] >= ANCHOR_EVERY) state.anchors.push([head, headTs]);
+    state.ts = headTs;
+  }
+
+  async function readLive() {
+    var head = hexNum(await rpc("eth_blockNumber", []));
+    var tag = "0x" + head.toString(16);
+    var r = await batch([
+      ["eth_getBlockByNumber", [tag, false]],
+      call(A.xten, "0x18160ddd", tag),
+      balanceOf(A.distributor, tag), balanceOf(A.team, tag), balanceOf(A.emissions, tag),
+      balanceOf(A.ecosystem, tag), balanceOf(A.pool, tag),
+      call(A.pool, "0x01e1d114", tag), call(A.pool, "0x18160ddd", tag)
+    ]);
+    var b = function (h) { return units(BigInt(h), 6); };
+    return {
+      head: head, headTs: hexNum(r[0].timestamp),
+      supply: b(r[1]), distributor: b(r[2]), team: b(r[3]), emissions: b(r[4]),
+      ecosystem: b(r[5]), poolBalance: b(r[6]),
+      assets: units(BigInt(r[7]), 6), poolShares: units(BigInt(r[8]), 18)
+    };
+  }
+
+  // ---------- render ----------
+  function render() {
+    if (!live || !state) return;
+    var staked = live.assets;
+    var ratio = live.poolShares > 0 ? live.assets / live.poolShares : 1;
+    var circulating = SUPPLY - live.team - live.emissions - live.ecosystem - live.distributor;
+    var delivered = AIRDROP - live.distributor;
+    var users = delivered - DESK;
+    var share = staked / circulating;
+    var apr = staked > 0 ? 0.03 * Math.sqrt(RESERVE / staked) : 0;
+
+    setText("hero-pct", fmtPct(share));
+    $("hero-meter").style.width = Math.min(100, share * 100).toFixed(2) + "%";
+    setText("lead", "В стейке " + fmtM(staked) + " XTEN с " + fmt(state.stakers) + " " + plural(state.stakers, "адреса", "адресов", "адресов") +
+      " при циркулирующем предложении около " + fmtM(circulating, 1) + ". Обновляется раз в минуту прямо из блокчейна Arc.");
+
+    setText("k-staked", fmtM(staked));
+    setText("k-staked-sub", "XTEN, " + fmtPct(staked / SUPPLY, 2) + " всего выпуска");
+    setText("k-stakers", fmt(state.stakers));
+    setText("k-stakers-sub", plural(state.stakers, "адрес", "адреса", "адресов") + " со стейком");
+    setText("k-apr", fmtPct(apr, 2));
+    setText("k-airdrop", fmtPct(delivered / AIRDROP));
+    setText("k-airdrop-sub", fmtM(delivered, 1) + " из 300 млн XTEN");
+
+    renderLeagues(ratio, staked);
+    renderTop(ratio, staked);
+
+    var paid = Math.max(0, RESERVE - live.emissions);
+    setText("r-paid", paid > 0.5 ? fmtXten(paid) + " XTEN" : "0");
+    setText("r-paid-sub", paid > 0.5 ? "из резерва 150 млн, осталось " + fmtM(live.emissions) : "первой выплаты в сети ещё не было");
+    setText("r-ratio", fmt(ratio, 6));
+    var basePoint = state.history.find(function (h) { return h[1] >= 1000 && h[2] > 0; });
+    var base = basePoint ? basePoint[1] / basePoint[2] : ratio;
+    var growth = base > 0 ? ratio / base - 1 : 0;
+    setText("r-ratio-sub", Math.abs(growth) < 1e-7 ? "XTEN за долю, без изменений с запуска" : "XTEN за долю, " + (growth > 0 ? "+" : "") + fmtPct(growth, 3) + " с запуска");
+    var queue = Math.max(0, live.poolBalance - live.assets);
+    setText("r-queue", fmtXten(queue) + " XTEN");
+    setText("r-queue-sub", fmt(state.unstakes) + " " + plural(state.unstakes, "заявка", "заявки", "заявок") + " на вывод с запуска");
+
+    renderBases(staked, circulating, delivered, users);
+
+    var pu = Math.max(0, users) / AIRDROP * 100, pd = DESK / AIRDROP * 100, pl = Math.max(0, live.distributor) / AIRDROP * 100;
+    $("a-bar-users").style.width = pu.toFixed(3) + "%";
+    $("a-bar-desk").style.width = pd.toFixed(3) + "%";
+    $("a-bar-left").style.width = pl.toFixed(3) + "%";
+    setText("a-users", fmtM(users));
+    setText("a-users-sub", fmtPct(users / AIRDROP) + " от 300 млн, " + fmt(state.claims) + " " + plural(state.claims, "заявка", "заявки", "заявок"));
+    setText("a-desk", fmtM(DESK));
+    setText("a-left", fmtM(live.distributor));
+    var days = Math.max(0, Math.floor((DEADLINE - Date.now()) / 86400000));
+    setText("a-left-sub", fmtPct(live.distributor / AIRDROP) + " от 300 млн, до конца срока " + (days > 0 ? days + " " + plural(days, "день", "дня", "дней") : "меньше суток"));
+
+    drawChart();
+    setText("sync-note", "Последний прочитанный блок: " + fmt(live.head) + ". Снимок событий в seed.json, новые блоки браузер дочитывает сам.");
+  }
+
+  function renderLeagues(ratio, staked) {
+    var rows = LEAGUES.map(function (L) { return { L: L, n: 0, sum: 0 }; });
+    for (var a in state.shares) {
+      var v = state.shares[a] * ratio;
+      if (v <= LIVE_MIN) continue;
+      for (var i = 0; i < rows.length; i++) if (reaches(v, rows[i].L.min)) { rows[i].n++; rows[i].sum += v; break; }
+    }
+    var tb = $("leagues");
+    tb.textContent = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var pct = staked > 0 ? r.sum / staked : 0;
+      tr.appendChild(cell(r.L.name, "league"));
+      tr.appendChild(cell(r.L.min ? fmt(r.L.min) : "до 500", "r"));
+      tr.appendChild(cell(r.L.disc, "r"));
+      tr.appendChild(cell(fmt(r.n), "r"));
+      tr.appendChild(cell(fmtXten(r.sum), "r"));
+      tr.appendChild(barCell(pct));
+      tb.appendChild(tr);
+    });
+  }
+  function renderTop(ratio, staked) {
+    var list = [];
+    for (var a in state.shares) { var v = state.shares[a] * ratio; if (v > LIVE_MIN) list.push([a, v]); }
+    list.sort(function (x, y) { return y[1] - x[1]; });
+    var tb = $("top");
+    tb.textContent = "";
+    list.slice(0, 10).forEach(function (row, i) {
+      var tr = document.createElement("tr");
+      tr.appendChild(cell(String(i + 1)));
+      var td = document.createElement("td");
+      var link = document.createElement("a");
+      link.href = EXPLORER + row[0];
+      link.rel = "noopener";
+      link.target = "_blank";
+      link.className = "addr";
+      link.textContent = shortAddr(row[0]);
+      td.appendChild(link);
+      var league = LEAGUES.find(function (L) { return reaches(row[1], L.min); });
+      if (league && league.min) { var tag = document.createElement("span"); tag.className = "tag"; tag.textContent = league.name; td.appendChild(tag); }
+      tr.appendChild(td);
+      tr.appendChild(cell(fmtXten(row[1]), "r"));
+      tr.appendChild(barCell(staked > 0 ? row[1] / staked : 0));
+      tb.appendChild(tr);
+    });
+  }
+  function renderBases(staked, circulating, delivered, users) {
+    var rows = [
+      ["Циркулирующее предложение (расчёт)", circulating, true],
+      ["Выданный аирдроп", delivered],
+      ["Выданный аирдроп без доли деска", users],
+      ["Весь аирдроп", AIRDROP],
+      ["Весь выпуск", SUPPLY]
+    ];
+    var tb = $("bases");
+    tb.textContent = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      var name = cell(r[0]);
+      if (r[2]) name.style.fontWeight = "600";
+      tr.appendChild(name);
+      tr.appendChild(cell(fmtM(r[1], 1), "r"));
+      var p = cell(fmtPct(staked / r[1], r[1] >= SUPPLY ? 2 : 1), "r");
+      if (r[2]) p.style.fontWeight = "600";
+      tr.appendChild(p);
+      tb.appendChild(tr);
+    });
+  }
+  // shares × price rounds a 5 000 000 stake to 4 999 999.99…; allow a cent of slack at the thresholds
+  function reaches(v, min) { return v + 0.01 >= min; }
+  function cell(text, cls) { var td = document.createElement("td"); td.textContent = text; if (cls) td.className = cls; return td; }
+  function barCell(pct) {
+    var td = document.createElement("td");
+    var wrap = document.createElement("div"); wrap.className = "bar";
+    var track = document.createElement("div"); track.className = "bar-track";
+    var fill = document.createElement("span"); fill.style.width = Math.min(100, pct * 100).toFixed(2) + "%";
+    track.appendChild(fill);
+    var val = document.createElement("span"); val.className = "bar-val"; val.textContent = fmtPct(pct);
+    wrap.appendChild(track); wrap.appendChild(val); td.appendChild(wrap);
+    return td;
+  }
+
+  // ---------- chart ----------
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(SVGNS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function niceStep(raw) {
+    var p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p;
+    return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+  }
+  function chartPoints() {
+    // skip the contract's test period: start one point before the stake first passed 10 000 XTEN
+    var startIdx = state.history.findIndex(function (h) { return h[1] >= 10000; });
+    var hist = startIdx > 0 ? state.history.slice(startIdx - 1) : state.history;
+    var pts = hist.map(function (h) { return { t: tsOf(h[0]) * 1000, v: mode === "staked" ? h[1] : h[3] }; });
+    if (live) pts.push({ t: live.headTs * 1000, v: mode === "staked" ? live.assets : state.stakers, now: true });
+    return pts.filter(function (p) { return p.t > 0; });
+  }
+  function fmtTime(t, withDate) {
+    var d = new Date(t);
+    var hm = d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+    var dm = d.toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" });
+    return withDate ? dm + " " + hm : hm;
+  }
+  function drawChart() {
+    var box = $("chart");
+    var pts = chartPoints();
+    if (pts.length < 2) { box.innerHTML = '<div class="chart-empty">Пока мало точек для графика.</div>'; return; }
+    var W = Math.max(300, Math.round(box.clientWidth || 600));
+    var H = W < 520 ? 220 : 260;
+    var m = { l: W < 520 ? 44 : 56, r: 14, t: 14, b: 28 };
+    var t0 = pts[0].t, t1 = pts[pts.length - 1].t;
+    if (t1 <= t0) t1 = t0 + 1;
+    var vmax = 0;
+    pts.forEach(function (p) { if (p.v > vmax) vmax = p.v; });
+    var step = niceStep((vmax || 1) / 4);
+    var ymax = Math.ceil((vmax || 1) / step) * step;
+    var x = function (t) { return m.l + (t - t0) / (t1 - t0) * (W - m.l - m.r); };
+    var y = function (v) { return H - m.b - v / ymax * (H - m.t - m.b); };
+
+    box.textContent = "";
+    var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": mode === "staked" ? "XTEN в стейке по времени" : "Число адресов со стейком по времени" }, box);
+    for (var v = 0; v <= ymax + step / 2; v += step) {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), class: v === 0 ? "axis" : "grid" }, svg);
+      var lab = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end", class: "tick" }, svg);
+      lab.textContent = mode === "staked" ? (v === 0 ? "0" : fmt(v / 1e6, step < 1e6 ? 1 : 0) + " млн") : fmt(v);
+    }
+    var span = (t1 - t0) / 1000;
+    var steps = [3600, 7200, 10800, 21600, 43200, 86400, 172800, 345600, 604800, 1209600];
+    var xs = steps.find(function (s) { return span / s <= (W < 520 ? 4 : 6); }) || 2592000;
+    var tz = -new Date().getTimezoneOffset() * 60;
+    var first = Math.ceil((t0 / 1000 + tz) / xs) * xs - tz;
+    var prevDay = null;
+    for (var ts = first; ts * 1000 <= t1; ts += xs) {
+      var tx = x(ts * 1000);
+      if (tx < m.l + 10 || tx > W - m.r - 10) continue;
+      el("line", { x1: tx, x2: tx, y1: H - m.b, y2: H - m.b + 4, class: "axis" }, svg);
+      var day = new Date(ts * 1000).toDateString();
+      var lt = el("text", { x: tx, y: H - 8, "text-anchor": "middle", class: "tick" }, svg);
+      lt.textContent = xs >= 86400 ? new Date(ts * 1000).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" }) : fmtTime(ts * 1000, day !== prevDay);
+      prevDay = day;
+    }
+    var d = "";
+    pts.forEach(function (p, i) { d += (i ? "L" : "M") + x(p.t).toFixed(1) + " " + y(p.v).toFixed(1); });
+    el("path", { d: d + "L" + x(t1).toFixed(1) + " " + y(0) + "L" + x(t0).toFixed(1) + " " + y(0) + "Z", class: "area" }, svg);
+    el("path", { d: d, class: "line" }, svg);
+    var last = pts[pts.length - 1];
+    el("circle", { cx: x(last.t), cy: y(last.v), r: 4.5, class: "end" }, svg);
+
+    var cursor = el("line", { x1: 0, x2: 0, y1: m.t, y2: H - m.b, class: "cursor", visibility: "hidden" }, svg);
+    var mark = el("circle", { cx: 0, cy: 0, r: 4, class: "end", visibility: "hidden" }, svg);
+    var tip = document.createElement("div");
+    tip.className = "tip"; tip.hidden = true;
+    box.appendChild(tip);
+    function hide() { cursor.setAttribute("visibility", "hidden"); mark.setAttribute("visibility", "hidden"); tip.hidden = true; }
+    function show(ev) {
+      var rect = svg.getBoundingClientRect();
+      var px = (ev.clientX - rect.left) / rect.width * W;
+      var t = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
+      var lo = 0, hi = pts.length - 1;
+      while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (pts[mid].t <= t) lo = mid; else hi = mid; }
+      var p = Math.abs(pts[lo].t - t) < Math.abs(pts[hi].t - t) ? pts[lo] : pts[hi];
+      var cx = x(p.t), cy = y(p.v);
+      cursor.setAttribute("x1", cx); cursor.setAttribute("x2", cx); cursor.setAttribute("visibility", "visible");
+      mark.setAttribute("cx", cx); mark.setAttribute("cy", cy); mark.setAttribute("visibility", "visible");
+      tip.textContent = "";
+      var strong = document.createElement("strong");
+      strong.textContent = mode === "staked" ? fmtXten(p.v) + " XTEN" : fmt(p.v) + " " + plural(p.v, "адрес", "адреса", "адресов");
+      var small = document.createElement("small");
+      small.textContent = (p.now ? "сейчас, " : "") + fmtTime(p.t, true);
+      tip.appendChild(strong); tip.appendChild(small);
+      tip.hidden = false;
+      var left = cx / W * rect.width;
+      var half = tip.offsetWidth / 2 + 4;
+      tip.style.left = Math.max(half, Math.min(rect.width - half, left)) + "px";
+      tip.style.top = (cy / H * rect.height) + "px";
+    }
+    svg.addEventListener("pointermove", show);
+    svg.addEventListener("pointerdown", show);
+    svg.addEventListener("pointerleave", hide);
+  }
+
+  // ---------- status / loop ----------
+  function setStatus(kind, text) {
+    $("status").setAttribute("data-state", kind);
+    setText("status-text", text);
+  }
+  function tickStatus() {
+    if (busy) return;
+    if (lastError && (!lastOk || Date.now() - lastOk > REFRESH_MS * 1.5)) {
+      setStatus("error", "Arc RPC не ответил" + (lastOk ? ", данные на " + fmtTime(lastOk, false) : "") + ". Повтор через минуту");
+      return;
+    }
+    if (!lastOk) return;
+    var s = Math.round((Date.now() - lastOk) / 1000);
+    setStatus("live", "Обновлено " + (s < 60 ? s + " с назад" : Math.round(s / 60) + " мин назад") + " · блок " + fmt(live.head));
+  }
+
+  async function refresh() {
+    if (busy) return;
+    busy = true;
+    $("refresh").disabled = true;
+    if (!lastOk) setStatus("loading", "Загружаю данные…");
+    try {
+      if (!state) {
+        var seed = await loadSeed(), stored = loadStored();
+        state = stored && (!seed || stored.block > seed.block) ? stored : (seed || emptyState());
+      }
+      var lv = await readLive();
+      if (!state.anchors.length) state.anchors.push([STAKING_FROM, lv.headTs - (lv.head - STAKING_FROM) * 0.5066]);
+      var gap = lv.head - state.block;
+      if (gap > CHUNK * 4) setStatus("loading", "Дочитываю события сети…");
+      await syncEvents(lv.head, lv.headTs, function (f) { setStatus("loading", "Дочитываю события сети: " + Math.round(f * 100) + "%"); });
+      live = lv;
+      saveStored();
+      lastOk = Date.now();
+      lastError = null;
+      render();
+    } catch (e) {
+      lastError = e;
+      if (live) render();
+    } finally {
+      busy = false;
+      $("refresh").disabled = false;
+      tickStatus();
+    }
+  }
+
+  function setMode(next) {
+    mode = next;
+    $("mode-staked").setAttribute("aria-pressed", String(next === "staked"));
+    $("mode-stakers").setAttribute("aria-pressed", String(next === "stakers"));
+    if (live) drawChart();
+  }
+
+  function init() {
+    var list = $("addr-list");
+    ADDR_LABELS.forEach(function (p) {
+      var li = document.createElement("li");
+      li.appendChild(document.createTextNode(p[1] + ": "));
+      var a = document.createElement("a");
+      a.href = EXPLORER + A[p[0]]; a.rel = "noopener"; a.target = "_blank"; a.className = "addr";
+      a.textContent = A[p[0]];
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+    $("refresh").addEventListener("click", refresh);
+    $("mode-staked").addEventListener("click", function () { setMode("staked"); });
+    $("mode-stakers").addEventListener("click", function () { setMode("stakers"); });
+    var rt;
+    window.addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(function () { if (live) drawChart(); }, 150); });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && Date.now() - lastOk > REFRESH_MS) refresh();
+    });
+    setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
+    setInterval(tickStatus, 5000);
+    refresh();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
