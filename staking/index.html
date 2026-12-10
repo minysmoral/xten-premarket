@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Стейкинг XTEN в реальном времени по данным сети Arc: доля от циркулирующего предложения, адреса по лигам, динамика, раздача аирдропа, выкупы и сжигание.">
+<meta name="description" content="Стейкинг XTEN в реальном времени по данным сети Arc: доля от циркулирующего предложения, реальный флоат, адреса по лигам, динамика, раздача аирдропа, выкупы и сжигание.">
 <title>Стейкинг XTEN</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232a78d6'/%3E%3Crect x='7' y='18' width='4' height='7' rx='1' fill='white'/%3E%3Crect x='14' y='12' width='4' height='13' rx='1' fill='white'/%3E%3Crect x='21' y='7' width='4' height='18' rx='1' fill='white'/%3E%3C/svg%3E">
@@ -32,6 +32,7 @@
   --tip-bg: #10141a;
   --tip-fg: #f4f6f9;
   --tip-fg-2: #b9c0cb;
+  --s-users: #2a78d6; --s-queue: #c98500; --s-valid: #6a4ce2; --s-burn: #e24d8b; --s-free: #a3acb9;
   --font-display: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -43,6 +44,7 @@
     --accent: #3f8ee8; --accent-track: #1c3558; --dim: #4d5562; --amber: #d99a1e;
     --good: #3fbf86; --warn: #e0a43a; --bad: #f0807f;
     --tip-bg: #eef0f3; --tip-fg: #10141a; --tip-fg-2: #4a5361;
+    --s-users: #3f8ee8; --s-queue: #d28e05; --s-valid: #9887ef; --s-burn: #e24d8b; --s-free: #4d5562;
     color-scheme: dark;
   }
 }
@@ -52,6 +54,7 @@
   --accent: #3f8ee8; --accent-track: #1c3558; --dim: #4d5562; --amber: #d99a1e;
   --good: #3fbf86; --warn: #e0a43a; --bad: #f0807f;
   --tip-bg: #eef0f3; --tip-fg: #10141a; --tip-fg-2: #4a5361;
+  --s-users: #3f8ee8; --s-queue: #d28e05; --s-valid: #9887ef; --s-burn: #e24d8b; --s-free: #4d5562;
   color-scheme: dark;
 }
 
@@ -180,6 +183,25 @@ td:has(> .addr) { white-space: nowrap; }
 .legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 .legend .fig-label::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
 
+/* real float: a tall segmented bar over the circulating supply */
+.float-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.float-num { font: 700 clamp(2.5rem, 1.8rem + 3vw, 3.5rem)/1 var(--font-display); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.float-cap { font-size: 1rem; color: var(--ink-2); max-width: 46ch; line-height: 1.4; }
+.segbar { position: relative; display: flex; gap: 2px; height: 28px; }
+.segbar > span { display: block; height: 100%; min-width: 0; border-radius: 4px; font: 600 0.75rem/28px var(--font-body); padding-left: 7px; white-space: nowrap; font-variant-numeric: tabular-nums; outline: none; }
+.segbar > span:focus-visible { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.segbar .tip { top: 0; }
+.legend5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; }
+.legend5 .fig-label::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
+.price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.price-row label { font-size: 0.875rem; color: var(--ink-2); }
+.price-row input[type="range"] { flex: 1 1 220px; min-width: 160px; accent-color: var(--s-burn); }
+.price-row input[type="number"] { width: 7.5em; font: 500 0.9375rem/1.2 var(--font-body); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+table.wf td:first-child { white-space: normal; }
+table.wf tr.sub td { font-weight: 600; border-top: 1px solid var(--axis); }
+table.wf tr.sub.main td { color: var(--ink); }
+table.wf .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; }
+
 /* buybacks and burn */
 .bb { display: flex; flex-direction: column; gap: 14px; }
 .bb-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
@@ -240,6 +262,47 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     <div class="kpi"><span class="kpi-label">Доходность по формуле</span><span class="kpi-value" id="k-apr">…</span><span class="kpi-sub">годовых, 3% × √(150 млн / стейк)</span></div>
     <div class="kpi"><span class="kpi-label">Аирдроп выдан</span><span class="kpi-value" id="k-airdrop">…</span><span class="kpi-sub" id="k-airdrop-sub">из 300 млн XTEN</span></div>
   </div>
+
+  <section id="float">
+    <div class="sec-head">
+      <div>
+        <h2>Реальный флоат</h2>
+        <p class="note">Сколько XTEN на самом деле свободно ходит по рынку: циркулирующее предложение минус стейк, очередь на вывод и self-stake валидаторов. И сколько ещё уберёт объявленный выкуп для сжигания по выбранной цене.</p>
+      </div>
+    </div>
+    <div class="card bb">
+      <div class="float-head">
+        <span class="float-num" id="f-free">…</span>
+        <span class="float-cap" id="f-free-cap">XTEN реально в свободном обращении</span>
+      </div>
+      <div>
+        <div class="segbar" id="f-bar" role="img" aria-label="Из чего состоит циркулирующее предложение"></div>
+        <p class="note" style="margin-top:6px">Полоса — всё циркулирующее предложение, <span id="f-circ">…</span>. Наведите на часть, чтобы увидеть количество.</p>
+      </div>
+      <div class="legend5" id="f-legend"></div>
+      <div class="price-row">
+        <label for="f-price-range">Цена XTEN для оценки выкупа</label>
+        <input type="range" id="f-price-range" min="0.02" max="0.5" step="0.001" aria-describedby="f-price-note">
+        <input type="number" id="f-price" min="0.001" max="10" step="0.0001" aria-label="Цена XTEN в долларах">
+        <span class="note">$</span>
+      </div>
+      <p class="note" id="f-price-note">Страница не читает цену с бирж. По умолчанию стоит средняя цена выкупа за 9 декабря из отчёта Extended — 0,1406 $; передвиньте на текущую.</p>
+      <details>
+        <summary>Расчёт по шагам</summary>
+        <div class="tbl-wrap">
+          <table class="wf">
+            <thead><tr><th>Шаг</th><th class="r">XTEN</th><th class="r">Доля выпуска</th></tr></thead>
+            <tbody id="f-wf"></tbody>
+          </table>
+        </div>
+      </details>
+      <ul class="bb-list note">
+        <li>12 млн XTEN, одолженные Extended маркетмейкерам, считаются флоатом: они в торговле.</li>
+        <li>Выкупленные для валидаторов 10 млн считаются лежащими в пулах валидаторов (там сейчас <span id="f-vp">…</span>). Если это другие токены, флоат меньше ещё на 10 млн.</li>
+        <li>Покупка eToro (минимум на 1 млн $, в стейк валидатора) уберёт ещё часть флоата, когда пройдёт; здесь не учтена.</li>
+      </ul>
+    </div>
+  </section>
 
   <section>
     <div class="sec-head">
@@ -442,6 +505,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
         <li><strong>Адреса и лиги</strong> — по событиям стейка, заявок на вывод и переноса стейка в пулы валидаторов в общем пуле: доли каждого адреса, умноженные на текущую стоимость доли.</li>
         <li><strong>Доходность</strong> — по формуле из документации Extended при текущем стейке. Реальную ставку Extended фиксирует в 00:00 UTC по стейку на тот момент.</li>
         <li><strong>Аирдроп</strong> — переводы с адреса раздачи на контракт Extended, по одному на заявку. Из выданного вычтена доля деска Extended (17 384 355 XTEN), которую Extended перевёл в Ecosystem Fund.</li>
+        <li><strong>Реальный флоат</strong> — циркулирующее предложение минус стейк общего пула, очередь на вывод и self-stake валидаторов. Выкуп для сжигания — бюджет 6 252 562 $, делённый на цену, которую вы задали; сколько XTEN купят на самом деле, зависит от цен, по которым будут покупать.</li>
         <li><strong>Выкупы</strong> — количества, суммы и цены из отчётов Extended Ecosystem Limited. В сети они не проверяются: покупки шли внутри биржи Extended.</li>
         <li><strong>Сжигание</strong> — переводы XTEN на нулевой адрес и на 0x…dEaD с 13 ноября 2026: до этого totalSupply был ровно 1 млрд. Сжигания контрактом CCTP идут в одной транзакции с сообщением моста CCTP, это переводы в другие сети. Вернувшееся из других сетей считается как totalSupply − (1 млрд − всё сожжённое на нулевой адрес).</li>
         <li>Кому принадлежат кошельки, определено по переводам из генезиса: суммы 500 / 300 / 150 / 50 млн совпадают с токеномикой Extended.</li>
@@ -833,6 +897,8 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     setText("a-left-sub", fmtPct(live.distributor / AIRDROP) + " от 300 млн, до конца срока " + (days > 0 ? days + " " + plural(days, "день", "дня", "дней") : "меньше суток"));
 
     renderBuybacks(burned);
+    floatInputs = { circulating: circulating, burned: burned, staked: staked, queue: queue };
+    renderFloat();
     drawChart();
     setText("sync-note","Последний прочитанный блок: " + fmt(live.head) + ". Снимок событий в seed.json, новые блоки браузер дочитывает сам.");
   }
@@ -941,6 +1007,117 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       tb.appendChild(tr);
     });
   }
+  // ---------- real float ----------
+  var BURN_BUDGET = 7500000 - 1247437.72;   // USD, burn programme of 9 Dec 2026
+  var PRICE_DEFAULT = 0.1406, PRICE_KEY = "xten-float-price";
+  var floatInputs = null, price = PRICE_DEFAULT;
+  function loadPrice() {
+    try { var v = parseFloat(localStorage.getItem(PRICE_KEY)); if (v > 0 && v < 100) price = v; } catch (e) { /* storage unavailable */ }
+  }
+  function setPrice(v, from) {
+    if (!(v > 0) || v > 100) return;
+    price = v;
+    if (from !== "number") $("f-price").value = String(+v.toFixed(4));
+    if (from !== "range") $("f-price-range").value = String(Math.min(0.5, Math.max(0.02, v)));
+    try { localStorage.setItem(PRICE_KEY, String(v)); } catch (e) { /* storage unavailable */ }
+    renderFloat();
+  }
+  function textOn(el) {   // white or near-black label by the fill's luminance
+    var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(el).backgroundColor);
+    if (!m) return "#fff";
+    var lin = function (c) { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    var L = 0.2126 * lin(+m[1]) + 0.7152 * lin(+m[2]) + 0.0722 * lin(+m[3]);
+    return L > 0.3 ? "#10141a" : "#ffffff";
+  }
+  function renderFloat() {
+    if (!floatInputs || !live) return;
+    var f = floatInputs, vals = 0;
+    for (var p in state.vpools) vals += live.vpAssets[p] != null ? live.vpAssets[p] : state.vpools[p].assets;
+    var free = Math.max(0, f.circulating - f.staked - f.queue - vals);
+    var prog = Math.min(free, BURN_BUDGET / price);
+    var after = free - prog;
+    setText("f-free", fmtM(free, 1));
+    setText("f-free-cap", "XTEN реально в свободном обращении — " + fmtPct(free / SUPPLY) + " выпуска и " + fmtPct(free / f.circulating) +
+      " циркулирующего предложения. Выкуп для сжигания по " + fmt(price, 4) + " $ уберёт ещё около " + fmtM(prog, 1) +
+      " (" + fmtPct(prog / free) + " флоата); останется " + fmtM(after, 1) + ".");
+    setText("f-circ", fmtM(f.circulating, 1) + " XTEN");
+    setText("f-vp", fmtM(vals) + " XTEN");
+    var parts = [
+      { name: "Стейк пользователей", v: f.staked, c: "--s-users", sub: "общий пул стейкинга" },
+      { name: "Очередь на вывод, 7 дней", v: f.queue, c: "--s-queue", sub: "заявки на вывод из стейка" },
+      { name: "Self-stake валидаторов", v: vals, c: "--s-valid", sub: "пулы валидаторов" },
+      { name: "Уберёт выкуп для сжигания (оценка)", v: prog, c: "--s-burn", sub: "6,25 млн $ по " + fmt(price, 4) + " $" },
+      { name: "Свободно после программы", v: after, c: "--s-free", sub: "флоат минус выкуп" }
+    ];
+    var bar = $("f-bar"), leg = $("f-legend");
+    bar.textContent = ""; leg.textContent = "";
+    var tip = document.createElement("div"); tip.className = "tip"; tip.hidden = true;
+    parts.forEach(function (x) {
+      var share = x.v / f.circulating;
+      var lg = document.createElement("div"); lg.className = "fig"; lg.style.setProperty("--c", "var(" + x.c + ")");
+      var l1 = document.createElement("span"); l1.className = "fig-label"; l1.textContent = x.name;
+      var l2 = document.createElement("span"); l2.className = "fig-value"; l2.textContent = fmtM(x.v, 1);
+      var l3 = document.createElement("span"); l3.className = "fig-sub"; l3.textContent = x.sub;
+      lg.appendChild(l1); lg.appendChild(l2); lg.appendChild(l3); leg.appendChild(lg);
+      if (x.v <= 0) return;
+      var seg = document.createElement("span");
+      seg.style.flex = x.v + " 1 0"; seg.style.background = "var(" + x.c + ")";
+      seg.tabIndex = 0;
+      seg.setAttribute("aria-label", x.name + ": " + fmtM(x.v, 1) + " XTEN, " + fmtPct(share));
+      seg.dataset.name = x.name; seg.dataset.text = fmtM(x.v, 1) + " XTEN · " + fmtPct(share) + " циркулирующего";
+      seg.dataset.label = fmtPct(share, 0);
+      bar.appendChild(seg);
+    });
+    bar.appendChild(tip);
+    // the share inside a part only where it fits; otherwise the legend, tooltip and table carry it
+    bar.querySelectorAll("span[data-label]").forEach(function (seg) {
+      seg.style.color = textOn(seg);
+      seg.textContent = seg.dataset.label;
+      if (seg.scrollWidth > seg.clientWidth) seg.textContent = "";
+    });
+    function show(seg) {
+      tip.textContent = "";
+      var st = document.createElement("strong"); st.textContent = seg.dataset.name;
+      var sm = document.createElement("small"); sm.textContent = seg.dataset.text;
+      tip.appendChild(st); tip.appendChild(sm); tip.hidden = false;
+      var half = tip.offsetWidth / 2 + 2, mid = seg.offsetLeft + seg.offsetWidth / 2;
+      tip.style.left = Math.max(half, Math.min(bar.clientWidth - half, mid)) + "px";
+    }
+    bar.onpointerover = function (e) { if (e.target.dataset && e.target.dataset.name) show(e.target); };
+    bar.onpointerleave = function () { tip.hidden = true; };
+    bar.onfocusin = function (e) { if (e.target.dataset && e.target.dataset.name) show(e.target); };
+    bar.onfocusout = function () { tip.hidden = true; };
+
+    var rows = [
+      ["Весь выпуск XTEN", SUPPLY, "sub"],
+      ["− сожжено вне моста CCTP", f.burned],
+      ["− команда и инвесторы, в локапе", live.team],
+      ["− резерв наград стейкинга", live.emissions],
+      ["− Ecosystem Fund: 50 млн + 17,38 млн деска − 12 млн маркетмейкерам", live.ecosystem],
+      ["− ещё не выданный аирдроп", live.distributor],
+      ["= Циркулирующее предложение", f.circulating, "sub"],
+      ["− стейк пользователей", f.staked, null, "--s-users"],
+      ["− очередь на вывод, 7 дней", f.queue, null, "--s-queue"],
+      ["− self-stake валидаторов", vals, null, "--s-valid"],
+      ["= Реальный флоат", free, "sub main"],
+      ["− выкуп для сжигания: 6 252 562 $ по " + fmt(price, 4) + " $", prog, null, "--s-burn"],
+      ["= Флоат после программы", after, "sub main", "--s-free"]
+    ];
+    var tb = $("f-wf");
+    tb.textContent = "";
+    rows.forEach(function (r) {
+      var tr = document.createElement("tr");
+      if (r[2]) tr.className = r[2];
+      var td = document.createElement("td");
+      if (r[3]) { var sw = document.createElement("span"); sw.className = "sw"; sw.style.background = "var(" + r[3] + ")"; td.appendChild(sw); }
+      td.appendChild(document.createTextNode(r[0]));
+      tr.appendChild(td);
+      tr.appendChild(cell(fmtM(r[1], 1), "r"));
+      tr.appendChild(cell(fmtPct(r[1] / SUPPLY), "r"));
+      tb.appendChild(tr);
+    });
+  }
+
   function renderBuybacks(burned) {
     renderValidatorPools();
     var cn = $("bb-custody");
@@ -1172,6 +1349,11 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       list.appendChild(li);
     });
     try { localStorage.removeItem("xten-staking-state-v1"); localStorage.removeItem("xten-staking-state-v2"); } catch (e) { /* storage unavailable */ }
+    loadPrice();
+    $("f-price").value = String(+price.toFixed(4));
+    $("f-price-range").value = String(Math.min(0.5, Math.max(0.02, price)));
+    $("f-price-range").addEventListener("input", function (e) { setPrice(parseFloat(e.target.value), "range"); });
+    $("f-price").addEventListener("input", function (e) { setPrice(parseFloat(String(e.target.value).replace(",", ".")), "number"); });
     $("refresh").addEventListener("click", refresh);
     $("mode-staked").addEventListener("click", function () { setMode("staked"); });
     $("mode-stakers").addEventListener("click", function () { setMode("stakers"); });
