@@ -37,6 +37,10 @@ TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 DEPOSIT = "0xb4df2acd396a7d7e6dbe05eaabef99dc19c288853ac689765e0622ed5cb50a91"
 UNSTAKE = "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72"
 POOL_STATE = "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a"
+# stake moved out of a pool into another (users' pool -> validator pool): topics pool, staker;
+# data assets, shares. The target pool logs it as a DEPOSIT.
+MOVE = "0xebccf27cd0238eacc20e161efd9421c1ec7f4cf2b919a47795839f644427b9d3"
+FIRST_MOVE_BLOCK = 35648765   # first such move, 10 Dec 2026
 BUCKET = 1800                # history resolution in blocks (~15 min)
 CHUNK = 5000
 ANCHOR_STEP = 20000
@@ -93,8 +97,8 @@ def load_previous(path):
         return None
     if s.get("v") != 1 or not isinstance(s.get("block"), int) or not s.get("anchors"):
         return None
-    if "vpools" not in s and s["block"] >= FIRST_VPOOL_BLOCK:
-        # built by a version that counted validator pools as users' stake: start over
+    if ("vpools" not in s and s["block"] >= FIRST_VPOOL_BLOCK) or (not s.get("moveEvents") and s["block"] >= FIRST_MOVE_BLOCK):
+        # built by a version that counted validator pools, or stake moved to them, as users' stake
         print("previous seed mixes validator pools into the users' pool; rebuilding from scratch")
         return None
     return s
@@ -133,7 +137,7 @@ def main():
 
     for l in stake_logs:
         t, bn = l["topics"][0], int(l["blockNumber"], 16)
-        if t not in (DEPOSIT, UNSTAKE, POOL_STATE):
+        if t not in (DEPOSIT, UNSTAKE, POOL_STATE, MOVE):
             continue
         pool = "0x" + l["topics"][1][-40:]
         if pool != POOL:   # a validator pool: kept apart from the users' pool
@@ -144,6 +148,9 @@ def main():
             elif t == UNSTAKE:
                 a = "0x" + l["topics"][2][-40:]
                 vp["s"][a] = round(vp["s"].get(a, 0) - words(l["data"])[0] / 1e18, 6)
+            elif t == MOVE:
+                a = "0x" + l["topics"][2][-40:]
+                vp["s"][a] = round(vp["s"].get(a, 0) - words(l["data"])[1] / 1e18, 6)
             else:
                 w = words(l["data"])
                 vp["assets"], vp["shares"] = round(w[0] / 1e6, 6), round(w[1] / 1e18, 6)
@@ -152,6 +159,9 @@ def main():
             a = "0x" + l["topics"][2][-40:]
             shares[a] = shares.get(a, 0) + words(l["data"])[1] / 1e18
             deposits += 1
+        elif t == MOVE:
+            a = "0x" + l["topics"][2][-40:]
+            shares[a] = shares.get(a, 0) - words(l["data"])[1] / 1e18
         elif t == UNSTAKE:
             a = "0x" + l["topics"][2][-40:]
             shares[a] = shares.get(a, 0) - words(l["data"])[0] / 1e18
@@ -199,6 +209,7 @@ def main():
         "shares": {a: round(v, 6) for a, v in sorted(shares.items()) if abs(v) > 1e-9},
         "history": history,
         "vpools": vpools,
+        "moveEvents": True,
         "burnsBlock": head,
         "burnZero": round(burn_zero, 6),
         "burnBridge": round(burn_bridge, 6),

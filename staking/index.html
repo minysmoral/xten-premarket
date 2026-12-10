@@ -439,7 +439,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       <ul>
         <li><strong>В стейке</strong> — <span class="mono">totalAssets()</span> общего пула стейкинга: активный стейк без токенов в очереди на вывод. С 10 декабря у контракта стейкинга есть и пулы валидаторов (их собственный стейк); они в эти цифры, лиги и график не входят и показаны в разделе «Выкупы и сжигание».</li>
         <li><strong>Циркулирующее предложение</strong> — 1 млрд XTEN минус балансы кошельков команды и инвесторов, резерва наград, Ecosystem Fund и нерозданный остаток аирдропа. Токены, переведённые в другие сети через CCTP, считаются циркулирующими. Сожжённые вне моста вычитаются из выпуска.</li>
-        <li><strong>Адреса и лиги</strong> — по событиям стейка и заявок на вывод в общем пуле: доли каждого адреса, умноженные на текущую стоимость доли.</li>
+        <li><strong>Адреса и лиги</strong> — по событиям стейка, заявок на вывод и переноса стейка в пулы валидаторов в общем пуле: доли каждого адреса, умноженные на текущую стоимость доли.</li>
         <li><strong>Доходность</strong> — по формуле из документации Extended при текущем стейке. Реальную ставку Extended фиксирует в 00:00 UTC по стейку на тот момент.</li>
         <li><strong>Аирдроп</strong> — переводы с адреса раздачи на контракт Extended, по одному на заявку. Из выданного вычтена доля деска Extended (17 384 355 XTEN), которую Extended перевёл в Ecosystem Fund.</li>
         <li><strong>Выкупы</strong> — количества, суммы и цены из отчётов Extended Ecosystem Limited. В сети они не проверяются: покупки шли внутри биржи Extended.</li>
@@ -488,16 +488,21 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     transfer: "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
     deposit: "0xb4df2acd396a7d7e6dbe05eaabef99dc19c288853ac689765e0622ed5cb50a91",
     unstake: "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72",
-    pool: "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a"
+    pool: "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a",
+    // stake moved out of a pool into another one (users' pool -> validator pool, since 10 Dec 2026):
+    // topics pool, staker; data assets, shares. The target pool logs it as a deposit.
+    move: "0xebccf27cd0238eacc20e161efd9421c1ec7f4cf2b919a47795839f644427b9d3"
   };
   var STAKING_FROM = 33600999, AIRDROP_FROM = 33400000;
   var FIRST_VPOOL_BLOCK = 35640355;   // first validator pool on the staking contract, 10 Dec 2026 13:57 UTC
+  var FIRST_MOVE_BLOCK = 35648765;    // first stake moved from the users' pool to a validator pool
   var SUPPLY = 1e9, AIRDROP = 3e8, RESERVE = 1.5e8, DESK = 17384355;
   var BUCKET = 1800, CHUNK = 5000, ANCHOR_EVERY = 20000, LIVE_MIN = 1e-6;
   var DEADLINE = Date.UTC(2026, 11, 31, 23, 59, 0);
   var REFRESH_MS = 60000;
-  // v2: v1 states counted validator pools as users' stake; they are dropped and rebuilt from seed.json
-  var STORE_KEY = "xten-staking-state-v2";
+  // v3: older states counted validator pools (v1) or stake moved to them (v2) as users' stake;
+  // they are dropped and rebuilt from seed.json
+  var STORE_KEY = "xten-staking-state-v3";
   var LEAGUES = [
     { name: "King", min: 5e6, disc: "30%" }, { name: "Queen", min: 5e5, disc: "20%" },
     { name: "Rook", min: 5e4, disc: "15%" }, { name: "Knight", min: 5e3, disc: "10%" },
@@ -610,12 +615,14 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   // validator self-stake pools. Leagues, stakers and history count the users' pool only.
   function applyStakingLog(l) {
     var t = l.topics[0], bn = hexNum(l.blockNumber);
-    if (t !== T.deposit && t !== T.unstake && t !== T.pool) return;
+    if (t !== T.deposit && t !== T.unstake && t !== T.pool && t !== T.move) return;
     var pool = "0x" + l.topics[1].slice(-40);
     if (pool !== A.pool) { applyValidatorPoolLog(pool, t, l, bn); return; }
     if (t === T.deposit) {
       addShares("0x" + l.topics[2].slice(-40), units(word(l.data, 1), 18));
       state.deposits++;
+    } else if (t === T.move) {
+      addShares("0x" + l.topics[2].slice(-40), -units(word(l.data, 1), 18));
     } else if (t === T.unstake) {
       addShares("0x" + l.topics[2].slice(-40), -units(word(l.data, 0), 18));
       state.unstakes++;
@@ -635,6 +642,9 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     } else if (t === T.unstake) {
       var u = "0x" + l.topics[2].slice(-40);
       vp.s[u] = (vp.s[u] || 0) - units(word(l.data, 0), 18);
+    } else if (t === T.move) {
+      var mv = "0x" + l.topics[2].slice(-40);
+      vp.s[mv] = (vp.s[mv] || 0) - units(word(l.data, 1), 18);
     } else {
       vp.assets = units(word(l.data, 0), 6);
       vp.shares = units(word(l.data, 1), 18);
@@ -646,12 +656,13 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   function emptyState() {
     // no snapshot: burns are left unread (null) rather than scanned from the token's deployment
     return { v: 1, block: STAKING_FROM - 1, claimsBlock: AIRDROP_FROM - 1, ts: 0, anchors: [], deposits: 0, unstakes: 0, claims: 0, claimed: 0, shares: {}, history: [], stakers: 0,
-      vpools: {}, burnsBlock: null, burnZero: 0, burnBridge: 0, burnList: [] };
+      vpools: {}, moveEvents: true, burnsBlock: null, burnZero: 0, burnBridge: 0, burnList: [] };
   }
   function normalize(s) {
     if (!s || s.v !== 1 || typeof s.block !== "number" || !s.shares || !Array.isArray(s.history)) return null;
     // a state read past the first validator pool by code that did not tell pools apart is wrong: drop it
     if (!s.vpools) { if (s.block >= FIRST_VPOOL_BLOCK) return null; s.vpools = {}; }
+    if (!s.moveEvents) { if (s.block >= FIRST_MOVE_BLOCK) return null; s.moveEvents = true; }
     if (typeof s.claimsBlock !== "number") s.claimsBlock = s.block;
     if (typeof s.burnsBlock !== "number" || !Array.isArray(s.burnList)) { s.burnsBlock = null; s.burnZero = 0; s.burnBridge = 0; s.burnList = []; }
     s.stakers = countStakers(s.shares);
@@ -1160,7 +1171,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       li.appendChild(a);
       list.appendChild(li);
     });
-    try { localStorage.removeItem("xten-staking-state-v1"); } catch (e) { /* storage unavailable */ }
+    try { localStorage.removeItem("xten-staking-state-v1"); localStorage.removeItem("xten-staking-state-v2"); } catch (e) { /* storage unavailable */ }
     $("refresh").addEventListener("click", refresh);
     $("mode-staked").addEventListener("click", function () { setMode("staked"); });
     $("mode-stakers").addEventListener("click", function () { setMode("stakers"); });
