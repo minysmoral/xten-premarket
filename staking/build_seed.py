@@ -1,7 +1,14 @@
-"""Build staking/seed.json: a snapshot of XTEN staking and airdrop events on Arc.
+"""Build staking/seed.json: a snapshot of XTEN staking, airdrop and burn events on Arc.
 
 The page (staking/index.html) starts from this snapshot and reads newer blocks
 itself, so the snapshot only needs refreshing now and then to keep first visits fast.
+
+Burns are XTEN transfers to the zero address or to 0x...dEaD. Burns made by the CCTP
+token minter are transfers to other chains, not supply cuts, and are only summed;
+every other burn is listed.
+
+The staking contract serves several pools. Leagues, stakers and history count only the
+users' pool (POOL); validator self-stake pools (since 10 Dec 2026) are kept in "vpools".
 
 Usage: python build_seed.py          continue from the existing seed.json
        python build_seed.py --full   rebuild from the first staking block
@@ -12,9 +19,20 @@ import json, os, re, sys, time, urllib.request, urllib.error
 RPC = "https://rpc.mainnet.arc.io"
 XTEN = "0x10dedcbc9601aec2a941edbb4d13fca7fc820f38"
 STAKING = "0x10dede5c643bb96759edfe6c482ae9ab25588cf1"
+POOL = "0x9c6374250ed72d159a6225547637f903626d1b0f"   # the users' pool; validator pools are kept apart
+FIRST_VPOOL_BLOCK = 35640355  # first validator pool on the staking contract, 10 Dec 2026 13:57 UTC
 DISTRIBUTOR = "0xadf7147200edafeda05c06fcbaf823edb8d5f839"
 STAKING_FROM = 33600999      # just before the first staking event (28 Nov 2026)
 AIRDROP_FROM = 33400000      # before the distributor was funded (28 Nov 2026)
+# XTEN was deployed at block 28342090. totalSupply stayed at exactly 1 000 000 000 until
+# block 31056598 and first fell (by 1 XTEN, a CCTP transfer) at 31056599, 13 Nov 2026, so
+# the burn scan starts just before that rather than at deployment (~1 300 fewer RPC calls).
+BURN_FROM = 31050000
+ZERO = "0x0000000000000000000000000000000000000000"
+DEAD = "0x000000000000000000000000000000000000dead"
+# CCTP token minter on Arc: its burns come in the same transaction as a CCTP MessageSent
+# event, i.e. they move XTEN to Ethereum, Arbitrum or Base and are not supply cuts.
+CCTP_MINTER = "0xa201f9015204d5578fa811faa84a1870e6a1b563"
 TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 DEPOSIT = "0xb4df2acd396a7d7e6dbe05eaabef99dc19c288853ac689765e0622ed5cb50a91"
 UNSTAKE = "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72"
@@ -75,6 +93,10 @@ def load_previous(path):
         return None
     if s.get("v") != 1 or not isinstance(s.get("block"), int) or not s.get("anchors"):
         return None
+    if "vpools" not in s and s["block"] >= FIRST_VPOOL_BLOCK:
+        # built by a version that counted validator pools as users' stake: start over
+        print("previous seed mixes validator pools into the users' pool; rebuilding from scratch")
+        return None
     return s
 
 
@@ -93,16 +115,39 @@ def main():
         deposits, unstakes = prev["deposits"], prev["unstakes"]
         history, anchors = list(prev["history"]), list(prev["anchors"])
         claims, claimed = prev["claims"], prev["claimed"]
+        vpools = json.loads(json.dumps(prev.get("vpools", {})))
         stake_from = claim_from = start
     else:      # full rebuild from the first staking and airdrop blocks
         shares, deposits, unstakes, history, anchors, claims, claimed = {}, 0, 0, [], [], 0, 0.0
+        vpools = {}
         stake_from, claim_from = STAKING_FROM, AIRDROP_FROM
+    if prev and isinstance(prev.get("burnsBlock"), int):   # older snapshots have no burns yet
+        burn_from = prev["burnsBlock"] + 1
+        burn_zero, burn_bridge, burn_list = prev["burnZero"], prev["burnBridge"], list(prev["burnList"])
+    else:
+        burn_from, burn_zero, burn_bridge, burn_list = BURN_FROM, 0.0, 0.0, []
 
     stake_logs = logs(STAKING, [], stake_from, head)
     claim_logs = logs(XTEN, [TRANSFER, "0x" + "0" * 24 + DISTRIBUTOR[2:]], claim_from, head)
+    burn_logs = logs(XTEN, [TRANSFER, None, ["0x" + "0" * 24 + a[2:] for a in (ZERO, DEAD)]], burn_from, head)
 
     for l in stake_logs:
         t, bn = l["topics"][0], int(l["blockNumber"], 16)
+        if t not in (DEPOSIT, UNSTAKE, POOL_STATE):
+            continue
+        pool = "0x" + l["topics"][1][-40:]
+        if pool != POOL:   # a validator pool: kept apart from the users' pool
+            vp = vpools.setdefault(pool, {"b": bn, "assets": 0.0, "shares": 0.0, "s": {}})
+            if t == DEPOSIT:
+                a = "0x" + l["topics"][2][-40:]
+                vp["s"][a] = round(vp["s"].get(a, 0) + words(l["data"])[1] / 1e18, 6)
+            elif t == UNSTAKE:
+                a = "0x" + l["topics"][2][-40:]
+                vp["s"][a] = round(vp["s"].get(a, 0) - words(l["data"])[0] / 1e18, 6)
+            else:
+                w = words(l["data"])
+                vp["assets"], vp["shares"] = round(w[0] / 1e6, 6), round(w[1] / 1e18, 6)
+            continue
         if t == DEPOSIT:
             a = "0x" + l["topics"][2][-40:]
             shares[a] = shares.get(a, 0) + words(l["data"])[1] / 1e18
@@ -122,6 +167,15 @@ def main():
 
     claims += len(claim_logs)
     claimed += sum(int(l["data"], 16) for l in claim_logs) / 1e6
+
+    for l in burn_logs:
+        frm, to, amount = "0x" + l["topics"][1][-40:], "0x" + l["topics"][2][-40:], int(l["data"], 16) / 1e6
+        if to == ZERO:
+            burn_zero += amount
+        if frm == CCTP_MINTER and to == ZERO:
+            burn_bridge += amount
+        else:   # [block, tx, from, XTEN, 1 if sent to 0x...dEaD]
+            burn_list.append([int(l["blockNumber"], 16), l["transactionHash"], frm, round(amount, 6), 1 if to == DEAD else 0])
 
     # block -> time anchors on a 20 000-block grid from the first one, plus one at the snapshot head
     origin = anchors[0][0] if anchors else (history[0][0] if history else STAKING_FROM)
@@ -144,6 +198,11 @@ def main():
         "claimed": round(claimed, 6),
         "shares": {a: round(v, 6) for a, v in sorted(shares.items()) if abs(v) > 1e-9},
         "history": history,
+        "vpools": vpools,
+        "burnsBlock": head,
+        "burnZero": round(burn_zero, 6),
+        "burnBridge": round(burn_bridge, 6),
+        "burnList": burn_list,
     }
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -151,7 +210,8 @@ def main():
     os.replace(tmp, path)
     print(f"seed at block {head} ({'full rebuild' if not prev else 'from block ' + str(stake_from)}): "
           f"{deposits} deposits, {unstakes} unstake requests, {len(seed['shares'])} addresses, "
-          f"{len(history)} history points, {claims} claims")
+          f"{len(history)} history points, {len(vpools)} validator pools, {claims} claims, "
+          f"burns from block {burn_from}: {burn_bridge:,.2f} XTEN via CCTP, {len(burn_list)} other burns")
     return 0
 
 
