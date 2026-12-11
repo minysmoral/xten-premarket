@@ -193,6 +193,9 @@ td:has(> .addr) { white-space: nowrap; }
 .segbar .tip { top: 0; }
 .legend5 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; }
 .legend5 .fig-label::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; vertical-align: -1px; background: var(--c); }
+.caps { border-top: 1px solid var(--grid); padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.caps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; align-items: end; }
+.caps-grid .lead-cap .fig-value { font-size: 1.75rem; }
 .price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .price-row label { font-size: 0.875rem; color: var(--ink-2); }
 .price-row input[type="range"] { flex: 1 1 220px; min-width: 160px; accent-color: var(--s-burn); }
@@ -281,12 +284,22 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       </div>
       <div class="legend5" id="f-legend"></div>
       <div class="price-row">
-        <label for="f-price-range">Цена XTEN для оценки выкупа</label>
+        <label for="f-price-range">Цена XTEN для оценки</label>
         <input type="range" id="f-price-range" min="0.02" max="0.5" step="0.001" aria-describedby="f-price-note">
         <input type="number" id="f-price" min="0.001" max="10" step="0.0001" aria-label="Цена XTEN в долларах">
         <span class="note">$</span>
       </div>
       <p class="note" id="f-price-note">Страница не читает цену с бирж. По умолчанию стоит средняя цена выкупа за 9 декабря из отчёта Extended — 0,1406 $; передвиньте на текущую.</p>
+      <div class="caps">
+        <p class="fig-label" id="f-caps-title">Капитализация по выбранной цене</p>
+        <div class="caps-grid">
+          <div class="fig lead-cap"><span class="fig-label">Реальная сейчас</span><span class="fig-value" id="c-free">…</span><span class="fig-sub" id="c-free-sub"></span></div>
+          <div class="fig lead-cap"><span class="fig-label">Реальная, после программы сжигания</span><span class="fig-value" id="c-after">…</span><span class="fig-sub" id="c-after-sub"></span></div>
+          <div class="fig"><span class="fig-label">По циркулирующему предложению</span><span class="fig-value" id="c-circ">…</span><span class="fig-sub" id="c-circ-sub"></span></div>
+          <div class="fig"><span class="fig-label">По всему выпуску, FDV</span><span class="fig-value" id="c-fdv">…</span><span class="fig-sub" id="c-fdv-sub"></span></div>
+        </div>
+        <p class="note">Реальная капитализация — цена, умноженная на свободный флоат. Обычно капитализацию считают по циркулирующему предложению вместе со стейком, поэтому с другими токенами сравнивайте третью цифру. Застейканное может вернуться на рынок через 7 дней после заявки на вывод.</p>
+      </div>
       <details>
         <summary>Расчёт по шагам</summary>
         <div class="tbl-wrap">
@@ -505,7 +518,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
         <li><strong>Адреса и лиги</strong> — по событиям стейка, заявок на вывод и переноса стейка в пулы валидаторов в общем пуле: доли каждого адреса, умноженные на текущую стоимость доли.</li>
         <li><strong>Доходность</strong> — по формуле из документации Extended при текущем стейке. Реальную ставку Extended фиксирует в 00:00 UTC по стейку на тот момент.</li>
         <li><strong>Аирдроп</strong> — переводы с адреса раздачи на контракт Extended, по одному на заявку. Из выданного вычтена доля деска Extended (17 384 355 XTEN), которую Extended перевёл в Ecosystem Fund.</li>
-        <li><strong>Реальный флоат</strong> — циркулирующее предложение минус стейк общего пула, очередь на вывод и self-stake валидаторов. Выкуп для сжигания — бюджет 6 252 562 $, делённый на цену, которую вы задали; сколько XTEN купят на самом деле, зависит от цен, по которым будут покупать.</li>
+        <li><strong>Реальный флоат</strong> — циркулирующее предложение минус стейк общего пула, очередь на вывод и self-stake валидаторов. Выкуп для сжигания — бюджет 6 252 562 $, делённый на цену, которую вы задали; сколько XTEN купят на самом деле, зависит от цен, по которым будут покупать. Капитализация — та же цена, умноженная на соответствующее количество XTEN.</li>
         <li><strong>Выкупы</strong> — количества, суммы и цены из отчётов Extended Ecosystem Limited. В сети они не проверяются: покупки шли внутри биржи Extended.</li>
         <li><strong>Сжигание</strong> — переводы XTEN на нулевой адрес и на 0x…dEaD с 13 ноября 2026: до этого totalSupply был ровно 1 млрд. Сжигания контрактом CCTP идут в одной транзакции с сообщением моста CCTP, это переводы в другие сети. Вернувшееся из других сетей считается как totalSupply − (1 млрд − всё сожжённое на нулевой адрес).</li>
         <li>Кому принадлежат кошельки, определено по переводам из генезиса: суммы 500 / 300 / 150 / 50 млн совпадают с токеномикой Extended.</li>
@@ -1041,6 +1054,11 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       " циркулирующего предложения. Выкуп для сжигания по " + fmt(price, 4) + " $ уберёт ещё около " + fmtM(prog, 1) +
       " (" + fmtPct(prog / free) + " флоата); останется " + fmtM(after, 1) + ".");
     setText("f-circ", fmtM(f.circulating, 1) + " XTEN");
+    setText("f-caps-title", "Капитализация по цене " + fmt(price, 4) + " $");
+    [["c-after", after], ["c-free", free], ["c-circ", f.circulating], ["c-fdv", SUPPLY - f.burned]].forEach(function (x) {
+      setText(x[0], fmtM(x[1] * price, 1) + " $");
+      setText(x[0] + "-sub", fmtM(x[1], 1) + " XTEN");
+    });
     setText("f-vp", fmtM(vals) + " XTEN");
     var parts = [
       { name: "Стейк пользователей", v: f.staked, c: "--s-users", sub: "общий пул стейкинга" },
