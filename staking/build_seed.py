@@ -7,20 +7,22 @@ Burns are XTEN transfers to the zero address or to 0x...dEaD. Burns made by the 
 token minter are transfers to other chains, not supply cuts, and are only summed;
 every other burn is listed.
 
-The staking contract serves several pools. Leagues, stakers and history count only the
-users' pool (POOL); validator self-stake pools (since 10 Dec 2026) are kept in "vpools".
+The staking contract serves several pools: the first, shared one (POOL) and, since 10 Dec
+2026, one per validator. Stakers delegate to validators by moving their stake from pool to
+pool, so stake, stakers and history are counted over all pools together. Every pool has its
+own price of a share, so shares are kept per pool ("pools") and never added up across pools.
 
 Usage: python build_seed.py          continue from the existing seed.json
        python build_seed.py --full   rebuild from the first staking block
 (public Arc RPC, no keys)
 """
-import json, os, re, sys, time, urllib.request, urllib.error
+import http.client, json, os, re, sys, time, urllib.request
 
 RPC = "https://rpc.mainnet.arc.io"
 XTEN = "0x10dedcbc9601aec2a941edbb4d13fca7fc820f38"
 STAKING = "0x10dede5c643bb96759edfe6c482ae9ab25588cf1"
-POOL = "0x9c6374250ed72d159a6225547637f903626d1b0f"   # the users' pool; validator pools are kept apart
-FIRST_VPOOL_BLOCK = 35640355  # first validator pool on the staking contract, 10 Dec 2026 13:57 UTC
+POOL = "0x9c6374250ed72d159a6225547637f903626d1b0f"   # the shared pool: stake not delegated to a validator
+FIRST_REWARD_BLOCK = 33926037 # first daily reward, 30 Nov 2026
 DISTRIBUTOR = "0xadf7147200edafeda05c06fcbaf823edb8d5f839"
 STAKING_FROM = 33600999      # just before the first staking event (28 Nov 2026)
 AIRDROP_FROM = 33400000      # before the distributor was funded (28 Nov 2026)
@@ -37,10 +39,14 @@ TRANSFER = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"
 DEPOSIT = "0xb4df2acd396a7d7e6dbe05eaabef99dc19c288853ac689765e0622ed5cb50a91"
 UNSTAKE = "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72"
 POOL_STATE = "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a"
-# stake moved out of a pool into another (users' pool -> validator pool): topics pool, staker;
-# data assets, shares. The target pool logs it as a DEPOSIT.
+# stake moved out of a pool into another (shared pool -> validator, or between validators):
+# topics pool, staker; data assets, shares. The target pool logs it as a DEPOSIT.
 MOVE = "0xebccf27cd0238eacc20e161efd9421c1ec7f4cf2b919a47795839f644427b9d3"
-FIRST_MOVE_BLOCK = 35648765   # first such move, 10 Dec 2026
+# daily reward: one event per pool (topics pool, payer, owner; data XTEN, commission, commission in
+# basis points, ...), then one for the whole payment (topic payer; data XTEN, number of pools)
+REWARD_POOL = "0xc5c38896e8d37f3ddc8cee1aa11e1c0a424b9222b155559a2e920d3ccac8951e"
+REWARD = "0xc77511d952f5fc2fff233fd1805adfa6990601bb067df88e780bba5e00906834"
+LIVE_MIN = 0.01              # shares; less than this is dust left by a full withdrawal or move, not a stake
 BUCKET = 1800                # history resolution in blocks (~15 min)
 CHUNK = 5000
 ANCHOR_STEP = 20000
@@ -53,9 +59,11 @@ def rpc(method, params):
         req = urllib.request.Request(RPC, data=body, headers={"Content-Type": "application/json", "User-Agent": "xten-staking-seed"})
         try:
             r = json.load(urllib.request.urlopen(req, timeout=60))
-        except (urllib.error.URLError, TimeoutError, ValueError) as e:
+        except (OSError, http.client.HTTPException, ValueError) as e:
             last = repr(e); time.sleep(2 * (attempt + 1)); continue
         if "error" in r:
+            if r["error"].get("code") == -32005:   # rate limit, reported with HTTP 200
+                last = r["error"]; time.sleep(2 * (attempt + 1)); continue
             raise RuntimeError(r["error"])
         return r["result"]
     raise RuntimeError("rpc failed: " + str(last))
@@ -89,19 +97,36 @@ def block_ts(n):
     return int(rpc("eth_getBlockByNumber", [hex(n), False])["timestamp"], 16)
 
 
+def pool_name(pool):
+    """The validator's name: name() of its pool token, or None."""
+    r = rpc("eth_call", [{"to": pool, "data": "0x06fdde03"}, "latest"])
+    raw = bytes.fromhex(r[2:])
+    if len(raw) < 64:
+        return None
+    n = int.from_bytes(raw[32:64], "big")
+    return raw[64:64 + n].decode("utf-8", "replace").strip()[:40] or None
+
+
 def load_previous(path):
     try:
         with open(path, encoding="utf-8") as f:
             s = json.load(f)
     except (OSError, ValueError):
         return None
-    if s.get("v") != 1 or not isinstance(s.get("block"), int) or not s.get("anchors"):
+    if not isinstance(s.get("block"), int) or not s.get("anchors"):
         return None
-    if ("vpools" not in s and s["block"] >= FIRST_VPOOL_BLOCK) or (not s.get("moveEvents") and s["block"] >= FIRST_MOVE_BLOCK):
-        # built by a version that counted validator pools, or stake moved to them, as users' stake
-        print("previous seed mixes validator pools into the users' pool; rebuilding from scratch")
-        return None
-    return s
+    if s.get("v") == 2:
+        return s
+    if s.get("v") == 1 and s["block"] < FIRST_REWARD_BLOCK:
+        # format 1 from before the first reward and validator: the shared pool was all there was
+        h = s["history"]
+        s["pools"] = {POOL: {"b": h[0][0] if h else STAKING_FROM, "assets": h[-1][1] if h else 0.0,
+                             "shares": h[-1][2] if h else 0.0, "s": s["shares"]}}
+        s["history"] = [[p[0], p[1], p[3]] for p in h]
+        s["rewards"], s["rewardLast"] = 0.0, None
+        return s
+    print("previous seed counts only the shared pool and no rewards; rebuilding from scratch")
+    return None
 
 
 def main():
@@ -115,15 +140,14 @@ def main():
 
     if prev:   # continue from the previous snapshot
         start = prev["block"] + 1
-        shares = dict(prev["shares"])
-        deposits, unstakes = prev["deposits"], prev["unstakes"]
+        pools, unstakes = json.loads(json.dumps(prev["pools"])), prev["unstakes"]
+        rewards, reward_last = prev["rewards"], prev["rewardLast"]
         history, anchors = list(prev["history"]), list(prev["anchors"])
         claims, claimed = prev["claims"], prev["claimed"]
-        vpools = json.loads(json.dumps(prev.get("vpools", {})))
         stake_from = claim_from = start
     else:      # full rebuild from the first staking and airdrop blocks
-        shares, deposits, unstakes, history, anchors, claims, claimed = {}, 0, 0, [], [], 0, 0.0
-        vpools = {}
+        pools, unstakes, history, anchors, claims, claimed = {}, 0, [], [], 0, 0.0
+        rewards, reward_last = 0.0, None
         stake_from, claim_from = STAKING_FROM, AIRDROP_FROM
     if prev and isinstance(prev.get("burnsBlock"), int):   # older snapshots have no burns yet
         burn_from = prev["burnsBlock"] + 1
@@ -135,45 +159,48 @@ def main():
     claim_logs = logs(XTEN, [TRANSFER, "0x" + "0" * 24 + DISTRIBUTOR[2:]], claim_from, head)
     burn_logs = logs(XTEN, [TRANSFER, None, ["0x" + "0" * 24 + a[2:] for a in (ZERO, DEAD)]], burn_from, head)
 
+    held = {}   # address -> number of pools it has a stake in
+    for vp in pools.values():
+        for a, v in vp["s"].items():
+            if v > LIVE_MIN:
+                held[a] = held.get(a, 0) + 1
+
+    def add_shares(vp, a, delta):
+        before = vp["s"].get(a, 0)
+        after = vp["s"][a] = before + delta
+        held[a] = held.get(a, 0) + (after > LIVE_MIN) - (before > LIVE_MIN)
+        if not held[a]:
+            del held[a]
+
     for l in stake_logs:
         t, bn = l["topics"][0], int(l["blockNumber"], 16)
-        if t not in (DEPOSIT, UNSTAKE, POOL_STATE, MOVE):
+        if t == REWARD:
+            reward_last = [bn, words(l["data"])[0] / 1e6]
+            rewards = round(rewards + reward_last[1], 6)
+        if t not in (DEPOSIT, UNSTAKE, POOL_STATE, MOVE, REWARD_POOL):
             continue
-        pool = "0x" + l["topics"][1][-40:]
-        if pool != POOL:   # a validator pool: kept apart from the users' pool
-            vp = vpools.setdefault(pool, {"b": bn, "assets": 0.0, "shares": 0.0, "s": {}})
-            if t == DEPOSIT:
-                a = "0x" + l["topics"][2][-40:]
-                vp["s"][a] = round(vp["s"].get(a, 0) + words(l["data"])[1] / 1e18, 6)
-            elif t == UNSTAKE:
-                a = "0x" + l["topics"][2][-40:]
-                vp["s"][a] = round(vp["s"].get(a, 0) - words(l["data"])[0] / 1e18, 6)
-            elif t == MOVE:
-                a = "0x" + l["topics"][2][-40:]
-                vp["s"][a] = round(vp["s"].get(a, 0) - words(l["data"])[1] / 1e18, 6)
-            else:
-                w = words(l["data"])
-                vp["assets"], vp["shares"] = round(w[0] / 1e6, 6), round(w[1] / 1e18, 6)
-            continue
+        vp = pools.setdefault("0x" + l["topics"][1][-40:], {"b": bn, "assets": 0.0, "shares": 0.0, "s": {}})
+        w = words(l["data"])
         if t == DEPOSIT:
-            a = "0x" + l["topics"][2][-40:]
-            shares[a] = shares.get(a, 0) + words(l["data"])[1] / 1e18
-            deposits += 1
+            add_shares(vp, "0x" + l["topics"][2][-40:], w[1] / 1e18)
         elif t == MOVE:
-            a = "0x" + l["topics"][2][-40:]
-            shares[a] = shares.get(a, 0) - words(l["data"])[1] / 1e18
+            add_shares(vp, "0x" + l["topics"][2][-40:], -w[1] / 1e18)
         elif t == UNSTAKE:
-            a = "0x" + l["topics"][2][-40:]
-            shares[a] = shares.get(a, 0) - words(l["data"])[0] / 1e18
+            add_shares(vp, "0x" + l["topics"][2][-40:], -w[0] / 1e18)
             unstakes += 1
-        elif t == POOL_STATE:
-            w = words(l["data"])
-            stakers = sum(1 for v in shares.values() if v > 1e-6)
-            point = [bn, round(w[0] / 1e6, 6), round(w[1] / 1e18, 6), stakers]
+        elif t == REWARD_POOL:
+            vp["fee"] = w[2]
+        else:
+            vp["assets"], vp["shares"] = round(w[0] / 1e6, 6), round(w[1] / 1e18, 6)
+            point = [bn, round(sum(p["assets"] for p in pools.values()), 6), len(held)]
             if history and history[-1][0] // BUCKET == bn // BUCKET:
                 history[-1] = point
             else:
                 history.append(point)
+    for pool, vp in pools.items():
+        vp["s"] = {a: round(v, 6) for a, v in sorted(vp["s"].items()) if abs(v) > 1e-9}
+        if pool != POOL:
+            vp["name"] = pool_name(pool) or vp.get("name")
 
     claims += len(claim_logs)
     claimed += sum(int(l["data"], 16) for l in claim_logs) / 1e6
@@ -198,18 +225,17 @@ def main():
         anchors.append([head, block_ts(head)])
 
     seed = {
-        "v": 1,
+        "v": 2,
         "block": head,
         "ts": anchors[-1][1],
         "anchors": anchors,
-        "deposits": deposits,
         "unstakes": unstakes,
+        "rewards": rewards,
+        "rewardLast": reward_last,
         "claims": claims,
         "claimed": round(claimed, 6),
-        "shares": {a: round(v, 6) for a, v in sorted(shares.items()) if abs(v) > 1e-9},
+        "pools": pools,
         "history": history,
-        "vpools": vpools,
-        "moveEvents": True,
         "burnsBlock": head,
         "burnZero": round(burn_zero, 6),
         "burnBridge": round(burn_bridge, 6),
@@ -220,8 +246,8 @@ def main():
         json.dump(seed, f, separators=(",", ":"))
     os.replace(tmp, path)
     print(f"seed at block {head} ({'full rebuild' if not prev else 'from block ' + str(stake_from)}): "
-          f"{deposits} deposits, {unstakes} unstake requests, {len(seed['shares'])} addresses, "
-          f"{len(history)} history points, {len(vpools)} validator pools, {claims} claims, "
+          f"{sum(p['assets'] for p in pools.values()):,.0f} XTEN staked by {len(held)} addresses, "
+          f"{unstakes} unstake requests, {len(pools) - 1} validators, {rewards:,.0f} XTEN of rewards, {len(history)} history points, {claims} claims, "
           f"burns from block {burn_from}: {burn_bridge:,.2f} XTEN via CCTP, {len(burn_list)} other burns")
     return 0
 

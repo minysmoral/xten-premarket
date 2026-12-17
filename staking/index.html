@@ -262,7 +262,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   <div class="kpis">
     <div class="kpi"><span class="kpi-label">В стейке</span><span class="kpi-value" id="k-staked">…</span><span class="kpi-sub" id="k-staked-sub">XTEN</span></div>
     <div class="kpi"><span class="kpi-label">Стейкеров</span><span class="kpi-value" id="k-stakers">…</span><span class="kpi-sub" id="k-stakers-sub">адресов со стейком</span></div>
-    <div class="kpi"><span class="kpi-label">Доходность по формуле</span><span class="kpi-value" id="k-apr">…</span><span class="kpi-sub">годовых, 3% × √(150 млн / стейк)</span></div>
+    <div class="kpi"><span class="kpi-label">Доходность у валидаторов</span><span class="kpi-value" id="k-apr">…</span><span class="kpi-sub">годовых, до комиссии валидатора; в общем пуле с 19 декабря 0%</span></div>
     <div class="kpi"><span class="kpi-label">Аирдроп выдан</span><span class="kpi-value" id="k-airdrop">…</span><span class="kpi-sub" id="k-airdrop-sub">из 300 млн XTEN</span></div>
   </div>
 
@@ -270,7 +270,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     <div class="sec-head">
       <div>
         <h2>Реальный флоат</h2>
-        <p class="note">Сколько XTEN на самом деле свободно ходит по рынку: циркулирующее предложение минус стейк, очередь на вывод и self-stake валидаторов. И сколько ещё уберёт объявленный выкуп для сжигания по выбранной цене.</p>
+        <p class="note">Сколько XTEN на самом деле свободно ходит по рынку: циркулирующее предложение минус стейк и очередь на вывод. И сколько ещё уберёт объявленный выкуп для сжигания по выбранной цене.</p>
       </div>
     </div>
     <div class="card bb">
@@ -289,7 +289,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
         <input type="number" id="f-price" min="0.001" max="10" step="0.0001" aria-label="Цена XTEN в долларах">
         <span class="note">$</span>
       </div>
-      <p class="note" id="f-price-note">Страница не читает цену с бирж. По умолчанию стоит средняя цена выкупа за 9 декабря из отчёта Extended — 0,1406 $; передвиньте на текущую.</p>
+      <p class="note" id="f-price-note">Страница не читает цену с бирж. По умолчанию стоит средняя цена выкупа для сжигания из отчёта Extended на 14 декабря — 0,1462 $; передвиньте на текущую.</p>
       <div class="caps">
         <p class="fig-label" id="f-caps-title">Капитализация по выбранной цене</p>
         <div class="caps-grid">
@@ -298,7 +298,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
           <div class="fig"><span class="fig-label">По циркулирующему предложению</span><span class="fig-value" id="c-circ">…</span><span class="fig-sub" id="c-circ-sub"></span></div>
           <div class="fig"><span class="fig-label">По всему выпуску, FDV</span><span class="fig-value" id="c-fdv">…</span><span class="fig-sub" id="c-fdv-sub"></span></div>
         </div>
-        <p class="note">Реальная капитализация — цена, умноженная на свободный флоат. Обычно капитализацию считают по циркулирующему предложению вместе со стейком, поэтому с другими токенами сравнивайте третью цифру. Застейканное может вернуться на рынок через 7 дней после заявки на вывод.</p>
+        <p class="note">Реальная капитализация — цена, умноженная на свободный флоат. Обычно капитализацию считают по циркулирующему предложению вместе со стейком, поэтому с другими токенами сравнивайте третью цифру. Застейканное может вернуться на рынок через 7 дней после заявки на вывод, обязательные 5 млн самого валидатора — через 14.</p>
       </div>
       <details>
         <summary>Расчёт по шагам</summary>
@@ -311,8 +311,9 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       </details>
       <ul class="bb-list note">
         <li>12 млн XTEN, одолженные Extended маркетмейкерам, считаются флоатом: они в торговле.</li>
-        <li>Выкупленные для валидаторов 10 млн считаются лежащими в пулах валидаторов (там сейчас <span id="f-vp">…</span>). Если это другие токены, флоат меньше ещё на 10 млн.</li>
-        <li>Покупка eToro (минимум на 1 млн $, в стейк валидатора) уберёт ещё часть флоата, когда пройдёт; здесь не учтена.</li>
+        <li>Стейк у валидаторов — всё, что лежит в их пулах: и делегированное пользователями, и собственный стейк валидаторов.</li>
+        <li>Выкупленное для сжигания (2,48 млн по отчёту на 14 декабря) ещё не сожжено, поэтому до сжигания оно входит во флоат.</li>
+        <li>О покупке eToro (минимум на 1 млн $, в стейк валидатора) отчёта нет. Если XTEN уже куплены и застейканы, они входят в стейк у валидаторов, отдельно их не видно. Будущие покупки Circle не учтены.</li>
       </ul>
     </div>
   </section>
@@ -321,7 +322,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     <div class="sec-head">
       <div>
         <h2>Как рос стейк</h2>
-        <p class="note">Каждая точка — состояние пула после стейка или заявки на вывод, не чаще раза в 15 минут. Время по часам вашего браузера.</p>
+        <p class="note">Каждая точка — весь стейк, общий пул вместе с пулами валидаторов, после стейка или заявки на вывод, не чаще раза в 15 минут. Время по часам вашего браузера.</p>
       </div>
       <div class="seg" role="group" aria-label="Что показать на графике">
         <button type="button" id="mode-staked" aria-pressed="true">XTEN в стейке</button>
@@ -336,8 +337,23 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   <section>
     <div class="sec-head">
       <div>
+        <h2>Валидаторы</h2>
+        <p class="note">С 14 декабря стейк можно делегировать валидатору, XTEN переходит в его пул. С 19 декабря награды получает только делегированный стейк; в общем пуле их снижали с 15 декабря, по 20% в день. Скидка лиги от делегирования не зависит. Комиссию валидатор берёт с наград, здесь она на день последней выплаты. Имена записаны в контрактах пулов. Общий пул — стейк, который никому не делегирован.</p>
+      </div>
+    </div>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>Пул</th><th class="r">В стейке, XTEN</th><th>Доля стейка</th><th class="r">Комиссия</th><th class="r">Адресов</th><th class="r">Создан, ваше время</th></tr></thead>
+        <tbody id="validators"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <div class="sec-head">
+      <div>
         <h2>Адреса по лигам</h2>
-        <p class="note">Лига зависит от застейканного количества на кошельке и даёт скидку на торговую комиссию Extended. Один адрес — один кошелёк, у одного человека их может быть несколько.</p>
+        <p class="note">Лига зависит от всего застейканного на кошельке, у всех валидаторов и в общем пуле вместе, и даёт скидку на торговую комиссию Extended. Один адрес — один кошелёк, у одного человека их может быть несколько.</p>
       </div>
     </div>
     <div class="card tbl-wrap">
@@ -352,7 +368,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     <div class="sec-head">
       <div>
         <h2>Крупнейшие стейкеры</h2>
-        <p class="note">Десять адресов с наибольшим стейком. Ссылки ведут в обозреватель Arc.</p>
+        <p class="note">Десять адресов с наибольшим стейком во всех пулах вместе. Ссылки ведут в обозреватель Arc.</p>
       </div>
     </div>
     <div class="card tbl-wrap">
@@ -367,12 +383,12 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     <div class="sec-head">
       <div>
         <h2>Награды и вывод</h2>
-        <p class="note">Награды платятся из резерва в 150 млн XTEN раз в сутки в 00:00 UTC и увеличивают стоимость доли в пуле. Вывод идёт через очередь 7 дней.</p>
+        <p class="note">Награды начисляются раз в сутки, обычно в первом часу ночи по UTC, и увеличивают стоимость доли в пуле. <span id="r-reserve"></span> Вывод идёт через очередь 7 дней.</p>
       </div>
     </div>
     <div class="card figs">
-      <div class="fig"><span class="fig-label">Выплачено наград</span><span class="fig-value" id="r-paid">…</span><span class="fig-sub" id="r-paid-sub">из резерва 150 млн</span></div>
-      <div class="fig"><span class="fig-label">Стоимость доли в пуле</span><span class="fig-value" id="r-ratio">…</span><span class="fig-sub" id="r-ratio-sub">XTEN за одну долю</span></div>
+      <div class="fig"><span class="fig-label">Выплачено наград</span><span class="fig-value" id="r-paid">…</span><span class="fig-sub" id="r-paid-sub">с 30 ноября</span></div>
+      <div class="fig"><span class="fig-label">В пулах валидаторов</span><span class="fig-value" id="r-deleg">…</span><span class="fig-sub" id="r-deleg-sub">стейка</span></div>
       <div class="fig"><span class="fig-label">В очереди на вывод</span><span class="fig-value" id="r-queue">…</span><span class="fig-sub" id="r-queue-sub">XTEN</span></div>
     </div>
   </section>
@@ -403,7 +419,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       <div class="stack" aria-hidden="true"><span class="s-users" id="a-bar-users"></span><span class="s-desk" id="a-bar-desk"></span><span class="s-left" id="a-bar-left"></span></div>
       <div class="legend">
         <div class="fig" style="--c: var(--accent)"><span class="fig-label">Дошло до людей</span><span class="fig-value" id="a-users">…</span><span class="fig-sub" id="a-users-sub"></span></div>
-        <div class="fig" style="--c: var(--amber)"><span class="fig-label">Доля деска Extended</span><span class="fig-value" id="a-desk">…</span><span class="fig-sub">ушла в Ecosystem Fund</span></div>
+        <div class="fig" style="--c: var(--amber)"><span class="fig-label">Доля деска Extended</span><span class="fig-value" id="a-desk">…</span><span class="fig-sub">собственный маркетмейкер биржи; 12 млн из них одолжены трём маркетмейкерам</span></div>
         <div class="fig" style="--c: var(--dim)"><span class="fig-label">Ещё не выдано</span><span class="fig-value" id="a-left">…</span><span class="fig-sub" id="a-left-sub"></span></div>
       </div>
     </div>
@@ -424,7 +440,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
         <div class="fig"><span class="fig-label">Потрачено</span><span class="fig-value">1 247 437,72 $</span><span class="fig-sub">спот XTEN/USDC на Extended</span></div>
         <div class="fig"><span class="fig-label">Средняя цена</span><span class="fig-value">0,124744 $</span><span class="fig-sub">за XTEN, взвешенная по объёму</span></div>
       </div>
-      <p class="bb-text">Покупки шли с 30 ноября 17:14 по 9 декабря 11:32 UTC. Купленное пойдёт в собственный стейк (self-stake) нативных валидаторов. Валидатору нужно не меньше 5 млн XTEN своего стейка, купленного хватает на два. Валидаторы ещё не запущены: Extended объявит запуск отдельно.</p>
+      <p class="bb-text">Покупки шли с 30 ноября 17:14 по 9 декабря 11:32 UTC. Купленное предназначено для собственного стейка (self-stake) нативных валидаторов. Валидатору нужно не меньше 5 млн XTEN своего стейка, купленного хватает на два. Валидаторы работают с 14 декабря, стейк каждого — в разделе «Валидаторы» выше.</p>
       <p class="note">Решение о выкупе объявлено 30 ноября в 15:00 UTC. Промежуточный отчёт 7 декабря в 18:00 UTC: 7 043 677 XTEN за 876 902,54 $, в среднем 0,124495 $. Итоговый отчёт вышел 9 декабря в 17:30 UTC. Все три документа на <a href="https://docs.extended.exchange/xten/issuer-and-white-paper" rel="noopener" target="_blank">странице эмитента</a>.</p>
       <details>
         <summary>Покупки по дням</summary>
@@ -449,45 +465,63 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       </details>
       <div class="chain">
         <span class="chain-label">В сети Arc</span>
-        <p>Покупки шли на бирже Extended, поэтому купленные XTEN лежат на аккаунте Extended Ecosystem Limited в общем контракте хранения Extended, вместе с XTEN всех пользователей биржи. Кошелька именно с этими 10 млн в сети нет. Видно другое: self-stake валидатора идёт не в общий пул стейкинга, а в отдельный пул валидатора в том же контракте.</p>
-        <p id="vp-summary">Читаю пулы валидаторов…</p>
-        <div class="tbl-wrap" id="vp-wrap" hidden>
-          <table>
-            <thead><tr><th>Пул валидатора</th><th>Создан, ваше время</th><th class="r">В стейке, XTEN</th><th>Кто застейкал</th></tr></thead>
-            <tbody id="vp"></tbody>
-          </table>
-        </div>
-        <p class="note">Первый пул создан 10 декабря в 13:57 UTC. В 14:17 UTC в него пришли 5 000 000 XTEN — минимум валидатора — с кошелька <a class="addr" href="https://explorer.arc.io/address/0x0cc4ad79fc392693c56b72401d0f7817c28f4836" rel="noopener" target="_blank">0x0cc4…4836</a>. Этот кошелёк получил их через <a class="addr" href="https://explorer.arc.io/address/0x4f0dfc01c4519977c8f6716bfb4850a639bbef15" rel="noopener" target="_blank">0x4f0d…ef15</a> от контракта Extended, то есть токены вывели с биржи Extended. Чей это валидатор — Extended Ecosystem Limited с выкупленными 10 млн или eToro, которая тоже должна застейкать 5 млн, — в сети не определить.</p>
-        <p class="note" id="bb-custody">Читаю баланс контракта хранения…</p>
+        <p>Покупки шли внутри биржи Extended, сами покупки в сети не видны. Видно, что было после: 10 декабря в пулы валидаторов ExtendedOne и ExtendedTwo пришло по 5 млн XTEN. Вместе это 10 млн, ровно столько, сколько выкупили.</p>
+        <p class="note">Имена записаны в контрактах пулов. Токены обоих пулов вывели с биржи Extended через один кошелёк, <a class="addr" href="https://explorer.arc.io/address/0x4f0dfc01c4519977c8f6716bfb4850a639bbef15" rel="noopener" target="_blank">0x4f0d…ef15</a>. Похоже, это и есть выкупленные 10 млн, но Extended этого отдельно не подтверждала.</p>
       </div>
     </div>
 
     <div class="card bb">
       <div class="bb-head"><h3>Покупка eToro для своего валидатора</h3><span class="pill wait">обязательство</span></div>
-      <p class="bb-text">27 ноября eToro Group взяла обязательство стать валидатором. Для этого она купит XTEN в свободном обращении минимум на 1 млн $ в течение 14 дней после допуска XTEN к торгам и застейкает не меньше минимума валидатора (5 млн XTEN). Торги на Extended идут с 30 ноября, так что срок — около 14 декабря. Обязательство раскрыто 30 ноября в 15:00 UTC, на 10 декабря отчёта о покупке нет.</p>
+      <p class="bb-text">27 ноября eToro Group взяла обязательство стать валидатором. Для этого она купит XTEN в свободном обращении минимум на 1 млн $ в течение 14 дней после допуска XTEN к торгам и застейкает не меньше минимума валидатора (5 млн XTEN). Торги на Extended идут с 30 ноября, так что срок — около 14 декабря. Обязательство раскрыто 30 ноября в 15:00 UTC, на 18 декабря отчёта о покупке нет.</p>
       <div class="chain">
         <span class="chain-label">В сети Arc</span>
-        <p><strong>Не подтверждается.</strong> Адрес eToro не раскрыт. Если eToro покупает на бирже Extended, её XTEN тоже лежат в контракте хранения Extended. Первый пул валидатора (в блоке выше) может быть и её.</p>
+        <p><strong>Не подтверждается.</strong> Адрес eToro не раскрыт. Если eToro покупает на бирже Extended, её XTEN лежат в контракте хранения Extended. Среди имён валидаторов на 18 декабря её нет: ExtendedOne, ExtendedTwo, Kappa Lab, ABC, CP0X.</p>
       </div>
     </div>
 
     <div class="card bb">
-      <div class="bb-head"><h3>Выкуп для сжигания</h3><span class="pill wait">объявлен 9 декабря</span></div>
+      <div class="bb-head"><h3>Покупки Circle</h3><span class="pill wait">обязательство</span></div>
+      <p class="bb-text">10 декабря Circle договорилась с Extended купить XTEN на открытом рынке на 7,5 млн $ за два года, ежемесячными частями. Купленное будет заблокировано на два года с постепенной разблокировкой. Покупки могут приостановить, отложить или уменьшить, а договор в некоторых случаях — расторгнуть. Раскрыто 10 декабря в 17:00 UTC, на 18 декабря отчётов о покупках нет.</p>
+    </div>
+
+    <div class="card bb">
+      <div class="bb-head"><h3>Выкуп для сжигания</h3><span class="pill wait">идёт с 9 декабря</span></div>
       <div class="figs">
         <div class="fig"><span class="fig-label">Бюджет</span><span class="fig-value">6 252 562 $</span><span class="fig-sub">7,5 млн $ минус 1 247 437,72 $, потраченные на стейк валидаторов</span></div>
         <div class="fig"><span class="fig-label">Срок</span><span class="fig-value">3 месяца</span><span class="fig-sub">с первой покупки, не позже 30 апреля 2027</span></div>
         <div class="fig"><span class="fig-label">Лимит покупок</span><span class="fig-value">25%</span><span class="fig-sub">среднего дневного объёма XTEN на площадке</span></div>
+        <div class="fig"><span class="fig-label">Куплено на 14 декабря</span><span class="fig-value">2 476 921 XTEN</span><span class="fig-sub">за 362 095,49 $, осталось 5 890 466,79 $</span></div>
+        <div class="fig"><span class="fig-label">Средняя цена</span><span class="fig-value">0,146188 $</span><span class="fig-sub">за XTEN, взвешенная по объёму</span></div>
+        <div class="fig"><span class="fig-label">Сожжено по программе</span><span class="fig-value">0 XTEN</span><span class="fig-sub">по отчёту на 14 декабря</span></div>
       </div>
       <ul class="bb-list">
-        <li>Весь купленный XTEN сжигается. О покупках и сжиганиях Extended отчитывается периодически, заранее их не объявляет.</li>
+        <li>Весь купленный XTEN сжигается. О покупках и сжиганиях Extended отчитывается периодически; время и размер отдельных покупок заранее не объявляет.</li>
         <li>Покупки идут на площадках, где XTEN допущен к торгам; у компаний группы Extended XTEN не покупают.</li>
         <li>Программа добровольная: совет директоров может изменить бюджет, приостановить или закончить её, купить меньше или ничего. По заявлению эмитента, она не для поддержки цены, целевой цены нет.</li>
-        <li>Для масштаба: по средней цене выкупа для валидаторов (0,1247 $) бюджета хватило бы примерно на 50 млн XTEN, 5% выпуска. Это оценка страницы, а не обещание Extended.</li>
+        <li>Для масштаба: по средней цене этих покупок (0,1462 $) остатка бюджета хватит ещё примерно на 40 млн XTEN, 4% выпуска. Это оценка страницы, а не обещание Extended.</li>
       </ul>
-      <p class="note">Объявлено 9 декабря в 17:30 UTC на <a href="https://docs.extended.exchange/xten/issuer-and-white-paper" rel="noopener" target="_blank">странице эмитента</a>. На 10 декабря отчётов о покупках и сжиганиях нет.</p>
+      <p class="note">Объявлено 9 декабря в 17:30 UTC на <a href="https://docs.extended.exchange/xten/issuer-and-white-paper" rel="noopener" target="_blank">странице эмитента</a>. Первый отчёт вышел 14 декабря в 20:00 UTC, в нём покупки по 14 декабря, 16:32 UTC.</p>
+      <details>
+        <summary>Покупки по дням</summary>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Дата, UTC</th><th class="r">XTEN</th><th class="r">Средняя цена, $</th><th class="r">Сумма, $</th></tr></thead>
+            <tbody>
+              <tr><td>9 декабря</td><td class="r">11 942</td><td class="r">0,142094</td><td class="r">1 696,89</td></tr>
+              <tr><td>10 декабря</td><td class="r">911 326</td><td class="r">0,149080</td><td class="r">135 860,05</td></tr>
+              <tr><td>11 декабря</td><td class="r">420 529</td><td class="r">0,145488</td><td class="r">61 181,90</td></tr>
+              <tr><td>12 декабря</td><td class="r">289 813</td><td class="r">0,151174</td><td class="r">43 812,28</td></tr>
+              <tr><td>13 декабря</td><td class="r">450 497</td><td class="r">0,148337</td><td class="r">66 825,38</td></tr>
+              <tr><td>14 декабря, до 16:32</td><td class="r">392 814</td><td class="r">0,134209</td><td class="r">52 718,99</td></tr>
+              <tr><td><strong>Итого</strong></td><td class="r"><strong>2 476 921</strong></td><td class="r"><strong>0,146188</strong></td><td class="r"><strong>362 095,49</strong></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
       <div class="chain">
         <span class="chain-label">В сети Arc</span>
         <p id="bp-chain">Читаю сжигания…</p>
+        <p class="note" id="bb-custody">Читаю баланс контракта хранения…</p>
         <p class="note">Адрес, с которого Extended будет сжигать, не раскрыт. Если XTEN купят и сожгут в другой сети (Ethereum, Arbitrum, Base), здесь этого видно не будет.</p>
       </div>
     </div>
@@ -513,12 +547,12 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     <summary>Как это считается</summary>
     <div class="method">
       <ul>
-        <li><strong>В стейке</strong> — <span class="mono">totalAssets()</span> общего пула стейкинга: активный стейк без токенов в очереди на вывод. С 10 декабря у контракта стейкинга есть и пулы валидаторов (их собственный стейк); они в эти цифры, лиги и график не входят и показаны в разделе «Выкупы и сжигание».</li>
+        <li><strong>В стейке</strong> — сумма <span class="mono">totalAssets()</span> общего пула и пулов валидаторов: активный стейк без токенов в очереди на вывод. До 18 декабря страница считала только общий пул, поэтому с 14 декабря, когда стейк начали делегировать, показывала его слишком маленьким; история на графике пересчитана.</li>
         <li><strong>Циркулирующее предложение</strong> — 1 млрд XTEN минус балансы кошельков команды и инвесторов, резерва наград, Ecosystem Fund и нерозданный остаток аирдропа. Токены, переведённые в другие сети через CCTP, считаются циркулирующими. Сожжённые вне моста вычитаются из выпуска.</li>
-        <li><strong>Адреса и лиги</strong> — по событиям стейка, заявок на вывод и переноса стейка в пулы валидаторов в общем пуле: доли каждого адреса, умноженные на текущую стоимость доли.</li>
-        <li><strong>Доходность</strong> — по формуле из документации Extended при текущем стейке. Реальную ставку Extended фиксирует в 00:00 UTC по стейку на тот момент.</li>
-        <li><strong>Аирдроп</strong> — переводы с адреса раздачи на контракт Extended, по одному на заявку. Из выданного вычтена доля деска Extended (17 384 355 XTEN), которую Extended перевёл в Ecosystem Fund.</li>
-        <li><strong>Реальный флоат</strong> — циркулирующее предложение минус стейк общего пула, очередь на вывод и self-stake валидаторов. Выкуп для сжигания — бюджет 6 252 562 $, делённый на цену, которую вы задали; сколько XTEN купят на самом деле, зависит от цен, по которым будут покупать. Капитализация — та же цена, умноженная на соответствующее количество XTEN.</li>
+        <li><strong>Адреса и лиги</strong> — по событиям стейка, заявок на вывод и переноса между пулами: доли адреса в каждом пуле, умноженные на стоимость доли в нём и сложенные. Адрес со стейком в нескольких пулах считается один раз.</li>
+        <li><strong>Доходность</strong> — документация Extended задаёт ставку на весь стейк: 3% × √(150 млн / стейк). С 19 декабря вся эта сумма делится только между делегированным стейком, поэтому у него выходит больше: ставка умножается на весь стейк и делится на стейк в пулах валидаторов. Комиссию валидатор берёт уже из этого.</li>
+        <li><strong>Аирдроп</strong> — переводы с адреса раздачи на контракт Extended, по одному на заявку. Из выданного вычтена доля деска, собственного маркетмейкера Extended (17 384 355 XTEN): её перевели эмитенту, Extended Ecosystem Limited, на кошелёк Ecosystem Fund.</li>
+        <li><strong>Реальный флоат</strong> — циркулирующее предложение минус стейк во всех пулах и очередь на вывод. Выкуп для сжигания — уже купленное (2 476 921 XTEN) плюс остаток бюджета 5 890 467 $, делённый на цену, которую вы задали; сколько XTEN купят на самом деле, зависит от цен, по которым будут покупать. Капитализация — та же цена, умноженная на соответствующее количество XTEN.</li>
         <li><strong>Выкупы</strong> — количества, суммы и цены из отчётов Extended Ecosystem Limited. В сети они не проверяются: покупки шли внутри биржи Extended.</li>
         <li><strong>Сжигание</strong> — переводы XTEN на нулевой адрес и на 0x…dEaD с 13 ноября 2026: до этого totalSupply был ровно 1 млрд. Сжигания контрактом CCTP идут в одной транзакции с сообщением моста CCTP, это переводы в другие сети. Вернувшееся из других сетей считается как totalSupply − (1 млрд − всё сожжённое на нулевой адрес).</li>
         <li>Кому принадлежат кошельки, определено по переводам из генезиса: суммы 500 / 300 / 150 / 50 млн совпадают с токеномикой Extended.</li>
@@ -531,7 +565,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
 
   <footer>
     <p class="note">Источник — публичный RPC сети Arc, браузер читает его напрямую. Страница не связана с Extended и не является инвестиционной рекомендацией.</p>
-    <p class="note"><a href="../">Оценка XTEN на премаркете</a> · <a href="https://docs.extended.exchange/extended-resources/xten/staking" rel="noopener">Документация Extended о стейкинге</a></p>
+    <p class="note"><a href="../">Оценка XTEN на премаркете</a> · <a href="https://docs.extended.exchange/xten/staking" rel="noopener">Документация Extended о стейкинге</a></p>
   </footer>
 </main>
 
@@ -556,7 +590,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   var ZERO = "0x0000000000000000000000000000000000000000", DEAD = "0x000000000000000000000000000000000000dead";
   var TX_EXPLORER = "https://explorer.arc.io/tx/";
   var ADDR_LABELS = [
-    ["xten", "Токен XTEN"], ["staking", "Контракт стейкинга"], ["pool", "Пул стейкинга"],
+    ["xten", "Токен XTEN"], ["staking", "Контракт стейкинга"], ["pool", "Общий пул стейкинга, стейк без валидатора"],
     ["distributor", "Адрес раздачи аирдропа"], ["team", "Команда и инвесторы (500 млн)"],
     ["emissions", "Резерв наград (150 млн)"], ["ecosystem", "Ecosystem Fund"], ["extended", "Контракт Extended, принимает аирдроп"],
     ["custody", "Контракт хранения Extended, балансы аккаунтов биржи"], ["cctp", "Контракт CCTP, сжигает и выпускает XTEN при переводах между сетями"]
@@ -566,20 +600,22 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     deposit: "0xb4df2acd396a7d7e6dbe05eaabef99dc19c288853ac689765e0622ed5cb50a91",
     unstake: "0xc75feb2a14182a6e72c1f9a6ee29e3118f45b4690dfd4e0a6bba3176402f5c72",
     pool: "0x619f1b9a611cff2a0f36f401ebce186048b0a484379645f4f2ea3ae6e4cdb71a",
-    // stake moved out of a pool into another one (users' pool -> validator pool, since 10 Dec 2026):
+    // stake moved out of a pool into another one (shared pool -> validator, or between validators):
     // topics pool, staker; data assets, shares. The target pool logs it as a deposit.
-    move: "0xebccf27cd0238eacc20e161efd9421c1ec7f4cf2b919a47795839f644427b9d3"
+    move: "0xebccf27cd0238eacc20e161efd9421c1ec7f4cf2b919a47795839f644427b9d3",
+    // daily reward: one event per pool (topics pool, payer, owner; data XTEN, commission, commission in
+    // basis points, ...), then one for the whole payment (topic payer; data XTEN, number of pools)
+    rewardPool: "0xc5c38896e8d37f3ddc8cee1aa11e1c0a424b9222b155559a2e920d3ccac8951e",
+    reward: "0xc77511d952f5fc2fff233fd1805adfa6990601bb067df88e780bba5e00906834"
   };
   var STAKING_FROM = 33600999, AIRDROP_FROM = 33400000;
-  var FIRST_VPOOL_BLOCK = 35640355;   // first validator pool on the staking contract, 10 Dec 2026 13:57 UTC
-  var FIRST_MOVE_BLOCK = 35648765;    // first stake moved from the users' pool to a validator pool
   var SUPPLY = 1e9, AIRDROP = 3e8, RESERVE = 1.5e8, DESK = 17384355;
-  var BUCKET = 1800, CHUNK = 5000, ANCHOR_EVERY = 20000, LIVE_MIN = 1e-6;
+  var BUCKET = 1800, CHUNK = 5000, ANCHOR_EVERY = 20000;
+  var LIVE_MIN = 0.01;   // shares; less than this is dust left by a full withdrawal or move, not a stake
   var DEADLINE = Date.UTC(2026, 11, 31, 23, 59, 0);
   var REFRESH_MS = 60000;
-  // v3: older states counted validator pools (v1) or stake moved to them (v2) as users' stake;
-  // they are dropped and rebuilt from seed.json
-  var STORE_KEY = "xten-staking-state-v3";
+  // v4: states up to v3 counted only the shared pool; they are dropped and rebuilt from seed.json
+  var STORE_KEY = "xten-staking-state-v4";
   var LEAGUES = [
     { name: "King", min: 5e6, disc: "30%" }, { name: "Queen", min: 5e5, disc: "20%" },
     { name: "Rook", min: 5e4, disc: "15%" }, { name: "Knight", min: 5e3, disc: "10%" },
@@ -588,6 +624,8 @@ footer { display: flex; flex-direction: column; gap: 6px; }
 
   var state = null;          // event-derived data, starts from seed.json
   var live = null;           // last balances read
+  var holdings = {};         // address -> number of pools it has a stake in
+  var stakers = 0;           // addresses with a stake in any pool
   var mode = "staked";
   var busy = false, lastOk = 0, lastError = null, timer = null;
 
@@ -635,22 +673,38 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     }
     throw lastErr || new Error("RPC недоступен");
   }
+  // The node serves about 20 calls a second per visitor. Over that it answers 429 or, with HTTP 200,
+  // "rate limit exceeded" for single calls, also inside a batch: those are asked again.
+  function refused(r) { return !!(r && r.error && (r.error.code === -32005 || /rate limit/i.test(r.error.message || ""))); }
   async function rpc(method, params) {
-    var r = await post({ jsonrpc: "2.0", id: rpcId++, method: method, params: params });
-    if (r.error) { var e = new Error(r.error.message || "RPC error"); e.rpc = r.error; throw e; }
-    return r.result;
+    for (var attempt = 1; ; attempt++) {
+      var r = await post({ jsonrpc: "2.0", id: rpcId++, method: method, params: params });
+      if (!r.error) return r.result;
+      if (!refused(r) || attempt >= 8) { var e = new Error(r.error.message || "RPC error"); e.rpc = r.error; throw e; }
+      await sleep(700 * attempt);
+    }
   }
   async function batch(calls) {
-    var body = calls.map(function (c) { return { jsonrpc: "2.0", id: rpcId++, method: c[0], params: c[1] }; });
-    var res = await post(body);
-    if (!Array.isArray(res)) throw new Error("RPC: неожиданный ответ");
-    var byId = {};
-    res.forEach(function (r) { byId[r.id] = r; });
-    return body.map(function (b) {
-      var r = byId[b.id];
-      if (!r || r.error) throw new Error((r && r.error && r.error.message) || "RPC error");
-      return r.result;
-    });
+    var out = new Array(calls.length), todo = calls.map(function (c, i) { return i; }), refusals = 0;
+    while (todo.length) {
+      var part = todo.slice(0, 10), again = [];
+      var res = await post(part.map(function (i) { return { jsonrpc: "2.0", id: i, method: calls[i][0], params: calls[i][1] }; }));
+      if (!Array.isArray(res) && !refused(res)) throw new Error("RPC: неожиданный ответ");
+      var byId = {};
+      if (Array.isArray(res)) res.forEach(function (r) { byId[r.id] = r; });
+      part.forEach(function (i) {
+        var r = Array.isArray(res) ? byId[i] : res;
+        if (refused(r)) again.push(i);
+        else if (!r || r.error) throw new Error((r && r.error && r.error.message) || "RPC error");
+        else out[i] = r.result;
+      });
+      todo = todo.slice(part.length).concat(again);
+      if (again.length) {
+        if (++refusals >= 8) throw new Error("RPC: превышен лимит запросов");
+        await sleep(700 * refusals);
+      }
+    }
+    return out;
   }
   function call(to, data, tag) { return ["eth_call", [{ to: to, data: data }, tag]]; }
   function balanceOf(addr, tag) { return call(A.xten, "0x70a08231" + pad32(addr).slice(2), tag); }
@@ -677,72 +731,66 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   }
 
   // ---------- state ----------
-  function countStakers(shares) {
-    var n = 0;
-    for (var a in shares) if (shares[a] > LIVE_MIN) n++;
-    return n;
+  // The staking contract serves several pools: the shared one (A.pool) and, since 10 Dec 2026, one per
+  // validator. Stakers delegate by moving their stake from pool to pool, so stake, stakers, leagues and
+  // history count all pools together. Every pool has its own price of a share: shares stay per pool.
+  function hold(a, delta) {
+    var before = holdings[a] || 0, after = before + delta;
+    holdings[a] = after;
+    stakers += (after > 0 ? 1 : 0) - (before > 0 ? 1 : 0);
   }
-  function addShares(a, delta) {
-    var before = (state.shares[a] || 0) > LIVE_MIN;
-    state.shares[a] = (state.shares[a] || 0) + delta;
-    var after = state.shares[a] > LIVE_MIN;
-    state.stakers += (after ? 1 : 0) - (before ? 1 : 0);
+  function countHoldings() {
+    holdings = {}; stakers = 0;
+    for (var p in state.pools) {
+      var s = state.pools[p].s;
+      for (var a in s) if (s[a] > LIVE_MIN) hold(a, 1);
+    }
   }
-  // The staking contract serves several pools: the users' pool (A.pool) and, since 10 Dec 2026,
-  // validator self-stake pools. Leagues, stakers and history count the users' pool only.
+  function addShares(pool, a, delta) {
+    var before = pool.s[a] || 0, after = before + delta;
+    pool.s[a] = after;
+    hold(a, (after > LIVE_MIN ? 1 : 0) - (before > LIVE_MIN ? 1 : 0));
+  }
   function applyStakingLog(l) {
     var t = l.topics[0], bn = hexNum(l.blockNumber);
-    if (t !== T.deposit && t !== T.unstake && t !== T.pool && t !== T.move) return;
-    var pool = "0x" + l.topics[1].slice(-40);
-    if (pool !== A.pool) { applyValidatorPoolLog(pool, t, l, bn); return; }
-    if (t === T.deposit) {
-      addShares("0x" + l.topics[2].slice(-40), units(word(l.data, 1), 18));
-      state.deposits++;
-    } else if (t === T.move) {
-      addShares("0x" + l.topics[2].slice(-40), -units(word(l.data, 1), 18));
-    } else if (t === T.unstake) {
-      addShares("0x" + l.topics[2].slice(-40), -units(word(l.data, 0), 18));
-      state.unstakes++;
-    } else if (t === T.pool) {
-      var point = [bn, units(word(l.data, 0), 6), units(word(l.data, 1), 18), state.stakers];
+    if (t === T.reward) {
+      state.rewardLast = [bn, units(word(l.data, 0), 6)];
+      state.rewards += state.rewardLast[1];
+      return;
+    }
+    if (t !== T.deposit && t !== T.unstake && t !== T.pool && t !== T.move && t !== T.rewardPool) return;
+    var p = "0x" + l.topics[1].slice(-40);
+    var pool = state.pools[p] || (state.pools[p] = { b: bn, assets: 0, shares: 0, s: {} });
+    if (t === T.rewardPool) { pool.fee = Number(word(l.data, 2)); return; }
+    if (t === T.pool) {
+      pool.assets = units(word(l.data, 0), 6);
+      pool.shares = units(word(l.data, 1), 18);
+      var total = 0;
+      for (var q in state.pools) total += state.pools[q].assets;
+      var point = [bn, total, stakers];
       var h = state.history, last = h[h.length - 1];
       if (last && Math.floor(last[0] / BUCKET) === Math.floor(bn / BUCKET)) h[h.length - 1] = point;
       else h.push(point);
+      return;
     }
+    var who = "0x" + l.topics[2].slice(-40);
+    if (t === T.deposit) addShares(pool, who, units(word(l.data, 1), 18));
+    else if (t === T.move) addShares(pool, who, -units(word(l.data, 1), 18));
+    else { addShares(pool, who, -units(word(l.data, 0), 18)); state.unstakes++; }
   }
-  function applyValidatorPoolLog(pool, t, l, bn) {
-    var vp = state.vpools[pool];
-    if (!vp) vp = state.vpools[pool] = { b: bn, assets: 0, shares: 0, s: {} };
-    if (t === T.deposit) {
-      var a = "0x" + l.topics[2].slice(-40);
-      vp.s[a] = (vp.s[a] || 0) + units(word(l.data, 1), 18);
-    } else if (t === T.unstake) {
-      var u = "0x" + l.topics[2].slice(-40);
-      vp.s[u] = (vp.s[u] || 0) - units(word(l.data, 0), 18);
-    } else if (t === T.move) {
-      var mv = "0x" + l.topics[2].slice(-40);
-      vp.s[mv] = (vp.s[mv] || 0) - units(word(l.data, 1), 18);
-    } else {
-      vp.assets = units(word(l.data, 0), 6);
-      vp.shares = units(word(l.data, 1), 18);
-    }
-  }
+  function applyClaimLog(l) { state.claims++; state.claimed += units(BigInt(l.data), 6); }
   function sortLogs(logs) {
     return logs.sort(function (x, y) { return (hexNum(x.blockNumber) - hexNum(y.blockNumber)) || (hexNum(x.logIndex) - hexNum(y.logIndex)); });
   }
   function emptyState() {
     // no snapshot: burns are left unread (null) rather than scanned from the token's deployment
-    return { v: 1, block: STAKING_FROM - 1, claimsBlock: AIRDROP_FROM - 1, ts: 0, anchors: [], deposits: 0, unstakes: 0, claims: 0, claimed: 0, shares: {}, history: [], stakers: 0,
-      vpools: {}, moveEvents: true, burnsBlock: null, burnZero: 0, burnBridge: 0, burnList: [] };
+    return { v: 2, block: STAKING_FROM - 1, claimsBlock: AIRDROP_FROM - 1, ts: 0, anchors: [], unstakes: 0, rewards: 0, rewardLast: null, claims: 0, claimed: 0, pools: {}, history: [],
+      burnsBlock: null, burnZero: 0, burnBridge: 0, burnList: [] };
   }
   function normalize(s) {
-    if (!s || s.v !== 1 || typeof s.block !== "number" || !s.shares || !Array.isArray(s.history)) return null;
-    // a state read past the first validator pool by code that did not tell pools apart is wrong: drop it
-    if (!s.vpools) { if (s.block >= FIRST_VPOOL_BLOCK) return null; s.vpools = {}; }
-    if (!s.moveEvents) { if (s.block >= FIRST_MOVE_BLOCK) return null; s.moveEvents = true; }
+    if (!s || s.v !== 2 || typeof s.block !== "number" || !s.pools || typeof s.rewards !== "number" || !Array.isArray(s.history)) return null;
     if (typeof s.claimsBlock !== "number") s.claimsBlock = s.block;
     if (typeof s.burnsBlock !== "number" || !Array.isArray(s.burnList)) { s.burnsBlock = null; s.burnZero = 0; s.burnBridge = 0; s.burnList = []; }
-    s.stakers = countStakers(s.shares);
     return s;
   }
   function takeBurns(from, to) {
@@ -789,110 +837,114 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     return p[1] + (block - p[0]) * (q[1] - p[1]) / (q[0] - p[0]);
   }
 
+  // One kind of events after another, in block order, two requests at a time. What has been read is
+  // applied and saved at once, so a failed request does not throw the progress away. The caller stays
+  // a few blocks behind the tip: a node that lags would return no events for blocks it does not have.
   async function syncEvents(head, headTs, onProgress) {
-    var from = state.block + 1, cfrom = state.claimsBlock + 1;
-    var tasks = [];
-    for (var b = from; b <= head; b += CHUNK) tasks.push({ kind: "stake", from: b, to: Math.min(b + CHUNK - 1, head) });
-    for (var c = cfrom; c <= head; c += CHUNK) tasks.push({ kind: "claim", from: c, to: Math.min(c + CHUNK - 1, head) });
-    if (state.burnsBlock !== null) {
-      for (var d = state.burnsBlock + 1; d <= head; d += CHUNK) tasks.push({ kind: "burn", from: d, to: Math.min(d + CHUNK - 1, head) });
-    }
-    var filters = {
-      stake: { address: A.staking },
-      claim: { address: A.xten, topics: [T.transfer, pad32(A.distributor)] },
-      burn: { address: A.xten, topics: [T.transfer, null, [pad32(ZERO), pad32(DEAD)]] }
-    };
-    var results = new Array(tasks.length), next = 0, done = 0;
-    async function worker() {
-      while (next < tasks.length) {
-        var i = next++, t = tasks[i];
-        var filter = filters[t.kind];
-        results[i] = await getLogs(filter, t.from, t.to);
-        done++;
-        if (onProgress && tasks.length > 3) onProgress(done / tasks.length);
+    var kinds = [
+      { key: "block", apply: applyStakingLog, filter: { address: A.staking } },
+      { key: "claimsBlock", apply: applyClaimLog, filter: { address: A.xten, topics: [T.transfer, pad32(A.distributor)] } }
+    ];
+    if (state.burnsBlock !== null) kinds.push({ key: "burnsBlock", apply: applyBurnLog, filter: { address: A.xten, topics: [T.transfer, null, [pad32(ZERO), pad32(DEAD)]] } });
+    var total = kinds.reduce(function (s, k) { return s + Math.max(0, Math.ceil((head - state[k.key]) / CHUNK)); }, 0), done = 0;
+    for (var i = 0; i < kinds.length; i++) {
+      var k = kinds[i];
+      while (state[k.key] < head) {
+        var parts = [];
+        for (var b = state[k.key] + 1; b <= head && parts.length < 2; b += CHUNK) parts.push(getLogs(k.filter, b, Math.min(b + CHUNK - 1, head)));
+        var logs = await Promise.all(parts);
+        sortLogs([].concat.apply([], logs)).forEach(k.apply);
+        state[k.key] = Math.min(state[k.key] + CHUNK * parts.length, head);
+        saveStored();
+        done += parts.length;
+        if (onProgress && total > 3) onProgress(done / total);
       }
     }
-    var workers = [];
-    for (var w = 0; w < Math.min(2, tasks.length); w++) workers.push(worker());
-    await Promise.all(workers);
-
-    var byKind = { stake: [], claim: [], burn: [] };
-    tasks.forEach(function (t, i) {
-      var target = byKind[t.kind];
-      for (var j = 0; j < results[i].length; j++) target.push(results[i][j]);
-    });
-    sortLogs(byKind.stake).forEach(applyStakingLog);
-    byKind.claim.forEach(function (l) { state.claims++; state.claimed += units(BigInt(l.data), 6); });
-    sortLogs(byKind.burn).forEach(applyBurnLog);
-    state.block = Math.max(state.block, head);
-    state.claimsBlock = Math.max(state.claimsBlock, head);
-    if (state.burnsBlock !== null) state.burnsBlock = Math.max(state.burnsBlock, head);
     var lastA = state.anchors[state.anchors.length - 1];
     if (!lastA || head - lastA[0] >= ANCHOR_EVERY) state.anchors.push([head, headTs]);
     state.ts = headTs;
   }
 
   async function readLive() {
-    var vpools = Object.keys(state.vpools);
+    var pools = Object.keys(state.pools);
+    if (pools.indexOf(A.pool) < 0) pools.unshift(A.pool);
     var head = hexNum(await rpc("eth_blockNumber", []));
     var tag = "0x" + head.toString(16);
-    var r = await batch([
+    var calls = [
       ["eth_getBlockByNumber", [tag, false]],
       call(A.xten, "0x18160ddd", tag),
       balanceOf(A.distributor, tag), balanceOf(A.team, tag), balanceOf(A.emissions, tag),
-      balanceOf(A.ecosystem, tag), balanceOf(A.pool, tag),
-      call(A.pool, "0x01e1d114", tag), call(A.pool, "0x18160ddd", tag),
-      balanceOf(A.custody, tag)
-    ].concat(vpools.map(function (p) { return call(p, "0x01e1d114", tag); })));
-    var vpAssets = {};
-    vpools.forEach(function (p, i) { vpAssets[p] = units(BigInt(r[10 + i]), 6); });
+      balanceOf(A.ecosystem, tag), balanceOf(A.custody, tag)
+    ], n = calls.length;
+    pools.forEach(function (p) { calls.push(call(p, "0x01e1d114", tag), call(p, "0x18160ddd", tag), balanceOf(p, tag)); });
+    var r = await batch(calls);
     var b = function (h) { return units(BigInt(h), 6); };
-    return {
+    var lv = {
       head: head, headTs: hexNum(r[0].timestamp),
-      supply: b(r[1]), distributor: b(r[2]), team: b(r[3]), emissions: b(r[4]),
-      ecosystem: b(r[5]), poolBalance: b(r[6]),
-      assets: units(BigInt(r[7]), 6), poolShares: units(BigInt(r[8]), 18),
-      custody: b(r[9]), vpAssets: vpAssets
+      supply: b(r[1]), distributor: b(r[2]), team: b(r[3]), emissions: b(r[4]), ecosystem: b(r[5]), custody: b(r[6]),
+      pools: {}, staked: 0, queue: 0
     };
+    pools.forEach(function (p, i) {
+      var x = { assets: b(r[n + i * 3]), shares: units(BigInt(r[n + i * 3 + 1]), 18) };
+      lv.pools[p] = x;
+      lv.staked += x.assets;
+      lv.queue += Math.max(0, b(r[n + i * 3 + 2]) - x.assets);   // a pool's tokens on top of its stake wait for withdrawal
+    });
+    return lv;
+  }
+  // names of validators that appeared after the snapshot; a missing name is not an error
+  async function readNames() {
+    for (var p in state.pools) {
+      if (p === A.pool || state.pools[p].name) continue;
+      try {
+        var h = await rpc("eth_call", [{ to: p, data: "0x06fdde03" }, "latest"]);
+        var len = Number(word(h, 1)), bytes = new Uint8Array(len);
+        for (var i = 0; i < len; i++) bytes[i] = parseInt(h.substr(130 + i * 2, 2), 16);
+        state.pools[p].name = new TextDecoder().decode(bytes).trim().slice(0, 40);
+      } catch (e) { /* shown by its address */ }
+    }
   }
 
   // ---------- render ----------
   function render() {
     if (!live || !state) return;
-    var staked = live.assets;
-    var ratio = live.poolShares > 0 ? live.assets / live.poolShares : 1;
+    var staked = live.staked;
+    var delegated = staked - (live.pools[A.pool] ? live.pools[A.pool].assets : 0);
+    var stakes = stakesByAddress();
     var burned = state.burnsBlock !== null ? burnedOutsideBridge() : 0;
     var circulating = SUPPLY - burned - live.team - live.emissions - live.ecosystem - live.distributor;
     var delivered = AIRDROP - live.distributor;
     var users = delivered - DESK;
     var share = staked / circulating;
-    var apr = staked > 0 ? 0.03 * Math.sqrt(RESERVE / staked) : 0;
+    // the rate is set by all stake, but only delegated stake is paid (from 19 Dec 2026)
+    var apr = delegated > 0 ? 0.03 * Math.sqrt(RESERVE / staked) * staked / delegated : 0;
 
     setText("hero-pct", fmtPct(share));
     $("hero-meter").style.width = Math.min(100, share * 100).toFixed(2) + "%";
-    setText("lead", "В стейке " + fmtM(staked) + " XTEN с " + fmt(state.stakers) + " " + plural(state.stakers, "адреса", "адресов", "адресов") +
-      " при циркулирующем предложении около " + fmtM(circulating, 1) + ". Обновляется раз в минуту прямо из блокчейна Arc.");
+    setText("lead", "В стейке " + fmtM(staked) + " XTEN с " + fmt(stakers) + " " + plural(stakers, "адреса", "адресов", "адресов") +
+      " при циркулирующем предложении около " + fmtM(circulating, 1) + ". В пулах валидаторов " + fmtPct(staked > 0 ? delegated / staked : 0, 0) +
+      " стейка. Обновляется раз в минуту прямо из блокчейна Arc.");
 
     setText("k-staked", fmtM(staked));
     setText("k-staked-sub", "XTEN, " + fmtPct(staked / SUPPLY, 2) + " всего выпуска");
-    setText("k-stakers", fmt(state.stakers));
-    setText("k-stakers-sub", plural(state.stakers, "адрес", "адреса", "адресов") + " со стейком");
+    setText("k-stakers", fmt(stakers));
+    setText("k-stakers-sub", plural(stakers, "адрес", "адреса", "адресов") + " со стейком");
     setText("k-apr", fmtPct(apr, 2));
     setText("k-airdrop", fmtPct(delivered / AIRDROP));
     setText("k-airdrop-sub", fmtM(delivered, 1) + " из 300 млн XTEN");
 
-    renderLeagues(ratio, staked);
-    renderTop(ratio, staked);
+    renderValidators(staked);
+    renderLeagues(stakes, staked);
+    renderTop(stakes, staked);
 
-    var paid = Math.max(0, RESERVE - live.emissions);
-    setText("r-paid", paid > 0.5 ? fmtXten(paid) + " XTEN" : "0");
-    setText("r-paid-sub", paid > 0.5 ? "из резерва 150 млн, осталось " + fmtM(live.emissions) : "первой выплаты в сети ещё не было");
-    setText("r-ratio", fmt(ratio, 6));
-    var basePoint = state.history.find(function (h) { return h[1] >= 1000 && h[2] > 0; });
-    var base = basePoint ? basePoint[1] / basePoint[2] : ratio;
-    var growth = base > 0 ? ratio / base - 1 : 0;
-    setText("r-ratio-sub", Math.abs(growth) < 1e-7 ? "XTEN за долю, без изменений с запуска" : "XTEN за долю, " + (growth > 0 ? "+" : "") + fmtPct(growth, 3) + " с запуска");
-    var queue = Math.max(0, live.poolBalance - live.assets);
+    setText("r-paid", fmtXten(state.rewards) + " XTEN");
+    setText("r-paid-sub", state.rewardLast ? "последняя выплата " + fmtTime(tsOf(state.rewardLast[0]) * 1000, true) + ", " + fmtXten(state.rewardLast[1]) + " XTEN" : "выплат ещё не было");
+    var spent = Math.max(0, RESERVE - live.emissions);
+    setText("r-reserve", spent > 0.5 ? "Из резерва в 150 млн XTEN израсходовано " + fmtXten(spent) + "."
+      : "По документации источник наград — резерв в 150 млн XTEN, но в сети он пока не тронут: сначала награды платил Ecosystem Fund, сейчас отдельный кошелёк.");
+    setText("r-deleg", fmtPct(staked > 0 ? delegated / staked : 0));
+    setText("r-deleg-sub", fmtM(delegated) + " XTEN вместе с их собственным стейком; в общем пуле " + fmtM(staked - delegated));
+    var queue = live.queue;
     setText("r-queue", fmtXten(queue) + " XTEN");
     setText("r-queue-sub", fmt(state.unstakes) + " " + plural(state.unstakes, "заявка", "заявки", "заявок") + " на вывод с запуска");
 
@@ -910,17 +962,54 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     setText("a-left-sub", fmtPct(live.distributor / AIRDROP) + " от 300 млн, до конца срока " + (days > 0 ? days + " " + plural(days, "день", "дня", "дней") : "меньше суток"));
 
     renderBuybacks(burned);
-    floatInputs = { circulating: circulating, burned: burned, staked: staked, queue: queue };
+    floatInputs = { circulating: circulating, burned: burned, shared: staked - delegated, delegated: delegated, queue: queue };
     renderFloat();
     drawChart();
     setText("sync-note","Последний прочитанный блок: " + fmt(live.head) + ". Снимок событий в seed.json, новые блоки браузер дочитывает сам.");
   }
 
-  function renderLeagues(ratio, staked) {
+  // XTEN for one share of a pool; a pool seen only in events so far takes it from its last event
+  function rate(p) {
+    var x = live.pools[p] || state.pools[p];
+    return x && x.shares > 0 ? x.assets / x.shares : 1;
+  }
+  function stakesByAddress() {   // address -> XTEN over all pools
+    var by = {};
+    for (var p in state.pools) {
+      var s = state.pools[p].s, r = rate(p);
+      for (var a in s) if (s[a] > LIVE_MIN) by[a] = (by[a] || 0) + s[a] * r;
+    }
+    return by;
+  }
+  function renderValidators(staked) {
+    var rows = Object.keys(state.pools).map(function (p) {
+      var pool = state.pools[p], n = 0;
+      for (var a in pool.s) if (pool.s[a] > LIVE_MIN) n++;
+      return { p: p, b: pool.b, name: pool.name, assets: (live.pools[p] || pool).assets, n: n, shared: p === A.pool, fee: pool.fee };
+    }).sort(function (x, y) { return (x.shared - y.shared) || (y.assets - x.assets); });
+    var tb = $("validators");
+    tb.textContent = "";
+    rows.forEach(function (x) {
+      var tr = document.createElement("tr");
+      var td = document.createElement("td");
+      if (x.shared || x.name) {
+        var nm = document.createElement("span"); nm.className = "league"; nm.textContent = x.shared ? "Общий пул" : x.name;
+        td.appendChild(nm); td.appendChild(document.createElement("br"));
+      }
+      td.appendChild(link(EXPLORER + x.p, shortAddr(x.p), "addr"));
+      tr.appendChild(td);
+      tr.appendChild(cell(fmtXten(x.assets), "r"));
+      tr.appendChild(barCell(staked > 0 ? x.assets / staked : 0));
+      tr.appendChild(cell(x.shared || x.fee == null ? "—" : fmtPct(x.fee / 10000, x.fee % 100 ? 2 : 0), "r"));
+      tr.appendChild(cell(fmt(x.n), "r"));
+      tr.appendChild(cell(fmtTime(tsOf(x.b) * 1000, true), "r"));
+      tb.appendChild(tr);
+    });
+  }
+  function renderLeagues(stakes, staked) {
     var rows = LEAGUES.map(function (L) { return { L: L, n: 0, sum: 0 }; });
-    for (var a in state.shares) {
-      var v = state.shares[a] * ratio;
-      if (v <= LIVE_MIN) continue;
+    for (var a in stakes) {
+      var v = stakes[a];
       for (var i = 0; i < rows.length; i++) if (reaches(v, rows[i].L.min)) { rows[i].n++; rows[i].sum += v; break; }
     }
     var tb = $("leagues");
@@ -937,9 +1026,9 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       tb.appendChild(tr);
     });
   }
-  function renderTop(ratio, staked) {
+  function renderTop(stakes, staked) {
     var list = [];
-    for (var a in state.shares) { var v = state.shares[a] * ratio; if (v > LIVE_MIN) list.push([a, v]); }
+    for (var a in stakes) list.push([a, stakes[a]]);
     list.sort(function (x, y) { return y[1] - x[1]; });
     var tb = $("top");
     tb.textContent = "";
@@ -990,39 +1079,10 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     if (cls) a.className = cls;
     return a;
   }
-  function renderValidatorPools() {
-    var pools = Object.keys(state.vpools).map(function (p) {
-      var vp = state.vpools[p], top = null, n = 0;
-      for (var a in vp.s) if (vp.s[a] > LIVE_MIN) { n++; if (!top || vp.s[a] > vp.s[top]) top = a; }
-      var assets = live.vpAssets[p] != null ? live.vpAssets[p] : vp.assets;
-      return { p: p, b: vp.b, assets: assets, n: n, top: top };
-    }).sort(function (x, y) { return x.b - y.b; });
-    var total = pools.reduce(function (s, x) { return s + x.assets; }, 0);
-    setText("vp-summary", pools.length
-      ? "Пулов валидаторов: " + fmt(pools.length) + ", в них " + fmtXten(total) + " XTEN. В общий стейк, лиги и графики выше они не входят."
-      : "Пулов валидаторов в контракте стейкинга пока нет.");
-    var tb = $("vp");
-    tb.textContent = "";
-    $("vp-wrap").hidden = !pools.length;
-    pools.forEach(function (x) {
-      var tr = document.createElement("tr");
-      var pc = document.createElement("td");
-      pc.appendChild(link(EXPLORER + x.p, shortAddr(x.p), "addr"));
-      tr.appendChild(pc);
-      tr.appendChild(cell(fmtTime(tsOf(x.b) * 1000, true)));
-      tr.appendChild(cell(fmtXten(x.assets), "r"));
-      var wc = document.createElement("td");
-      if (x.top) {
-        wc.appendChild(link(EXPLORER + x.top, shortAddr(x.top), "addr"));
-        if (x.n > 1) wc.appendChild(document.createTextNode(" и ещё " + fmt(x.n - 1)));
-      } else wc.textContent = "—";
-      tr.appendChild(wc);
-      tb.appendChild(tr);
-    });
-  }
   // ---------- real float ----------
-  var BURN_BUDGET = 7500000 - 1247437.72;   // USD, burn programme of 9 Dec 2026
-  var PRICE_DEFAULT = 0.1406, PRICE_KEY = "xten-float-price";
+  // burn programme of 9 Dec 2026, from the report of 14 Dec: XTEN bought so far, USD left in the budget
+  var BURN_BOUGHT = 2476921, BURN_LEFT = 5890466.79;
+  var PRICE_DEFAULT = 0.1462, PRICE_KEY = "xten-float-price";
   var floatInputs = null, price = PRICE_DEFAULT;
   function loadPrice() {
     try { var v = parseFloat(localStorage.getItem(PRICE_KEY)); if (v > 0 && v < 100) price = v; } catch (e) { /* storage unavailable */ }
@@ -1044,10 +1104,10 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   }
   function renderFloat() {
     if (!floatInputs || !live) return;
-    var f = floatInputs, vals = 0;
-    for (var p in state.vpools) vals += live.vpAssets[p] != null ? live.vpAssets[p] : state.vpools[p].assets;
-    var free = Math.max(0, f.circulating - f.staked - f.queue - vals);
-    var prog = Math.min(free, BURN_BUDGET / price);
+    var f = floatInputs;
+    var free = Math.max(0, f.circulating - f.shared - f.queue - f.delegated);
+    // what is already burned has left the circulating supply, so it is not taken off a second time
+    var prog = Math.min(free, Math.max(0, BURN_BOUGHT + BURN_LEFT / price - f.burned));
     var after = free - prog;
     setText("f-free", fmtM(free, 1));
     setText("f-free-cap", "XTEN реально в свободном обращении — " + fmtPct(free / SUPPLY) + " выпуска и " + fmtPct(free / f.circulating) +
@@ -1059,12 +1119,11 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       setText(x[0], fmtM(x[1] * price, 1) + " $");
       setText(x[0] + "-sub", fmtM(x[1], 1) + " XTEN");
     });
-    setText("f-vp", fmtM(vals) + " XTEN");
     var parts = [
-      { name: "Стейк пользователей", v: f.staked, c: "--s-users", sub: "общий пул стейкинга" },
+      { name: "Стейк в общем пуле", v: f.shared, c: "--s-users", sub: "не делегирован валидатору" },
       { name: "Очередь на вывод, 7 дней", v: f.queue, c: "--s-queue", sub: "заявки на вывод из стейка" },
-      { name: "Self-stake валидаторов", v: vals, c: "--s-valid", sub: "пулы валидаторов" },
-      { name: "Уберёт выкуп для сжигания (оценка)", v: prog, c: "--s-burn", sub: "6,25 млн $ по " + fmt(price, 4) + " $" },
+      { name: "Стейк у валидаторов", v: f.delegated, c: "--s-valid", sub: "делегированный и их собственный" },
+      { name: "Уберёт выкуп для сжигания (оценка)", v: prog, c: "--s-burn", sub: "куплено 2,48 млн и ещё 5,89 млн $ по " + fmt(price, 4) + " $" },
       { name: "Свободно после программы", v: after, c: "--s-free", sub: "флоат минус выкуп" }
     ];
     var bar = $("f-bar"), leg = $("f-legend");
@@ -1111,14 +1170,14 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       ["− сожжено вне моста CCTP", f.burned],
       ["− команда и инвесторы, в локапе", live.team],
       ["− резерв наград стейкинга", live.emissions],
-      ["− Ecosystem Fund: 50 млн + 17,38 млн деска − 12 млн маркетмейкерам", live.ecosystem],
+      ["− Ecosystem Fund, остаток на кошельке", live.ecosystem],
       ["− ещё не выданный аирдроп", live.distributor],
       ["= Циркулирующее предложение", f.circulating, "sub"],
-      ["− стейк пользователей", f.staked, null, "--s-users"],
+      ["− стейк в общем пуле", f.shared, null, "--s-users"],
       ["− очередь на вывод, 7 дней", f.queue, null, "--s-queue"],
-      ["− self-stake валидаторов", vals, null, "--s-valid"],
+      ["− стейк у валидаторов", f.delegated, null, "--s-valid"],
       ["= Реальный флоат", free, "sub main"],
-      ["− выкуп для сжигания: 6 252 562 $ по " + fmt(price, 4) + " $", prog, null, "--s-burn"],
+      ["− выкуп для сжигания: куплено 2 476 921 и ещё 5 890 467 $ по " + fmt(price, 4) + " $", prog, null, "--s-burn"],
       ["= Флоат после программы", after, "sub main", "--s-free"]
     ];
     var tb = $("f-wf");
@@ -1137,15 +1196,11 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   }
 
   function renderBuybacks(burned) {
-    renderValidatorPools();
     var cn = $("bb-custody");
     cn.textContent = "";
-    cn.appendChild(document.createTextNode("Сейчас в контракте хранения Extended "));
+    cn.appendChild(document.createTextNode("Купленное лежит, скорее всего, в контракте хранения Extended "));
     cn.appendChild(link(EXPLORER + A.custody, shortAddr(A.custody), "addr"));
-    cn.appendChild(document.createTextNode(" лежит " + fmtM(live.custody) + " XTEN всех аккаунтов биржи вместе. Какая часть из них у Extended Ecosystem Limited, по сети не определить. Свой кошелёк в сети у неё тоже есть — Ecosystem Fund "));
-    cn.appendChild(link(EXPLORER + A.ecosystem, shortAddr(A.ecosystem), "addr"));
-    cn.appendChild(document.createTextNode(": туда пришли 17,38 млн XTEN деска, а 29 ноября оттуда ушли 12 млн на три адреса — столько Extended по раскрытию одолжила трём маркетмейкерам. Сейчас на нём " + fmtM(live.ecosystem) +
-      " XTEN; выкупленные токены туда не приходили — с 30 ноября его баланс только уменьшался (проверено 10 декабря)."));
+    cn.appendChild(document.createTextNode(" вместе с XTEN всех аккаунтов биржи: там сейчас " + fmtM(live.custody) + " XTEN. Какая часть из них у Extended Ecosystem Limited, по сети не определить."));
 
     setText("s-supply", fmtM(live.supply) + " XTEN");
     setText("s-supply-sub", "на " + fmtM(SUPPLY - live.supply) + " меньше 1 млрд выпуска");
@@ -1212,8 +1267,8 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     // skip the contract's test period: start one point before the stake first passed 10 000 XTEN
     var startIdx = state.history.findIndex(function (h) { return h[1] >= 10000; });
     var hist = startIdx > 0 ? state.history.slice(startIdx - 1) : state.history;
-    var pts = hist.map(function (h) { return { t: tsOf(h[0]) * 1000, v: mode === "staked" ? h[1] : h[3] }; });
-    if (live) pts.push({ t: live.headTs * 1000, v: mode === "staked" ? live.assets : state.stakers, now: true });
+    var pts = hist.map(function (h) { return { t: tsOf(h[0]) * 1000, v: mode === "staked" ? h[1] : h[2] }; });
+    if (live) pts.push({ t: live.headTs * 1000, v: mode === "staked" ? live.staked : stakers, now: true });
     return pts.filter(function (p) { return p.t > 0; });
   }
   function fmtTime(t, withDate) {
@@ -1308,7 +1363,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
   function tickStatus() {
     if (busy) return;
     if (lastError && (!lastOk || Date.now() - lastOk > REFRESH_MS * 1.5)) {
-      setStatus("error", "Arc RPC не ответил" + (lastOk ? ", данные на " + fmtTime(lastOk, false) : "") + ". Повтор через минуту");
+      setStatus("error", !lastOk && live ? "Arc RPC отвечает с перебоями. Адреса, график и новых валидаторов дочитаю через минуту" : "Arc RPC не ответил" + (lastOk ? ", данные на " + fmtTime(lastOk, false) : "") + ". Повтор через минуту");
       return;
     }
     if (!lastOk) return;
@@ -1327,12 +1382,17 @@ footer { display: flex; flex-direction: column; gap: 6px; }
         state = stored && (!seed || stored.block > seed.block) ? stored : (seed || emptyState());
         // a browser state saved before burns were tracked takes them from the snapshot
         if (state.burnsBlock === null && seed && seed.burnsBlock !== null) takeBurns(seed, state);
+        countHoldings();
       }
       var lv = await readLive();
       if (!state.anchors.length) state.anchors.push([STAKING_FROM, lv.headTs - (lv.head - STAKING_FROM) * 0.5066]);
-      var gap = lv.head - state.block;
+      // the first time, show the sums at once; addresses and the chart catch up with the events below
+      if (!lastOk && state.history.length) { live = lv; render(); }
+      var gap = lv.head - Math.min(state.block, state.claimsBlock);
       if (gap > CHUNK * 4) setStatus("loading", "Дочитываю события сети…");
-      await syncEvents(lv.head, lv.headTs, function (f) { setStatus("loading", "Дочитываю события сети: " + Math.round(f * 100) + "%"); });
+      await syncEvents(lv.head - 5, lv.headTs, function (f) { setStatus("loading", "Дочитываю события сети: " + Math.round(f * 100) + "%"); });
+      if (Object.keys(state.pools).some(function (p) { return !lv.pools[p]; })) lv = await readLive();   // a new validator
+      await readNames();
       live = lv;
       saveStored();
       lastOk = Date.now();
@@ -1366,7 +1426,7 @@ footer { display: flex; flex-direction: column; gap: 6px; }
       li.appendChild(a);
       list.appendChild(li);
     });
-    try { localStorage.removeItem("xten-staking-state-v1"); localStorage.removeItem("xten-staking-state-v2"); } catch (e) { /* storage unavailable */ }
+    try { ["v1", "v2", "v3"].forEach(function (v) { localStorage.removeItem("xten-staking-state-" + v); }); } catch (e) { /* storage unavailable */ }
     loadPrice();
     $("f-price").value = String(+price.toFixed(4));
     $("f-price-range").value = String(Math.min(0.5, Math.max(0.02, price)));
