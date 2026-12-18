@@ -349,6 +349,33 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     </div>
   </section>
 
+  <section id="cbb">
+    <div class="sec-head">
+      <div>
+        <h2>Кошелёк CBB</h2>
+        <p class="note">Кошелёк <a class="addr" id="cbb-wallet" rel="noopener" target="_blank"></a>, его счёт на Extended и стейк. Балансы счёта Extended публикует в Arc вместе с каждым батчем (раз в 1–2 минуты), страница читает их сама. Сделка — батч, в котором XTEN и USDC на счёте сдвинулись в разные стороны; цена = отданные USDC / полученные XTEN, с комиссией. <span id="cbb-sync"></span></p>
+      </div>
+    </div>
+    <div class="card figs">
+      <div class="fig"><span class="fig-label">XTEN на Extended</span><span class="fig-value" id="cbb-xten">…</span><span class="fig-sub" id="cbb-xten-sub"></span></div>
+      <div class="fig"><span class="fig-label">USDC на Extended</span><span class="fig-value" id="cbb-usdc">…</span><span class="fig-sub" id="cbb-usdc-sub"></span></div>
+      <div class="fig"><span class="fig-label">В стейке</span><span class="fig-value" id="cbb-stake">…</span><span class="fig-sub" id="cbb-stake-sub"></span></div>
+      <div class="fig"><span class="fig-label">Всего XTEN</span><span class="fig-value" id="cbb-total">…</span><span class="fig-sub" id="cbb-total-sub">Extended + стейк</span></div>
+    </div>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>День (UTC)</th><th class="r">Куплено, XTEN</th><th class="r">Средняя цена</th><th class="r">Продано, XTEN</th><th class="r">Средняя цена</th><th class="r">Итог дня, XTEN</th></tr></thead>
+        <tbody id="cbb-days"></tbody>
+      </table>
+    </div>
+    <div class="card tbl-wrap">
+      <table>
+        <thead><tr><th>Время, ваше</th><th>Что</th><th class="r">XTEN</th><th class="r">Цена</th><th class="r">USDC</th><th class="r">XTEN после</th><th class="r">USDC после</th></tr></thead>
+        <tbody id="cbb-changes"></tbody>
+      </table>
+    </div>
+  </section>
+
   <section>
     <div class="sec-head">
       <div>
@@ -1415,6 +1442,135 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     if (live) drawChart();
   }
 
+  // ---------- CBB: one Extended account and its stake ----------
+  // cbb.json (built hourly by build_cbb.py) holds the account's balances, changes and stake up to its
+  // block; the page reads newer batches itself. A batch's calldata is (key, value) pairs of 32 bytes;
+  // the account's leaves start with C.key; value: amount in the low 8 bytes (two 30-bit halves,
+  // signed 60 bits, 6 decimals), asset id little-endian in bytes 17-18 (XTEN 361, USDC collateral 0).
+  var CBB_KEY = "xten-cbb-v1", CBB_XTEN = 361, cbb = null, cbbBusy = false;
+  var CBB_KIND = { buy: "покупка", sell: "продажа", xten_in: "XTEN пришли", xten_out: "XTEN ушли", usdc: "USDC" };
+  function le(hex) { return parseInt(hex.match(/../g).reverse().join(""), 16); }
+  function cbbAmount(v) {
+    var x = BigInt(le(v.slice(0, 8))) + (BigInt(le(v.slice(8, 16))) << 30n);
+    if (x >= (1n << 59n)) x -= (1n << 60n);
+    return Number(x) / 1e6;
+  }
+  function cbbLeaves(input, key) {
+    var d = input.slice(10), n = parseInt(d.slice(64, 128), 16), body = d.slice(128, 128 + 2 * n), out = {};
+    for (var i = 32; i + 64 <= n; i += 64) {
+      if (body.substr(2 * i, 16) !== key) continue;
+      var v = body.substr(2 * (i + 32), 64);
+      out[parseInt(v.substr(36, 2) + v.substr(34, 2), 16)] = cbbAmount(v);
+    }
+    return out;
+  }
+  function cbbDay(ts) { return new Date(ts * 1000).toISOString().slice(0, 10); }
+  async function cbbLoad() {
+    var seed = null, stored = null;
+    try { var r = await fetch("cbb.json", { cache: "no-cache" }); if (r.ok) seed = await r.json(); } catch (e) { /* no snapshot */ }
+    try { stored = JSON.parse(localStorage.getItem(CBB_KEY) || "null"); } catch (e) { stored = null; }
+    if (stored && seed && stored.wallet !== seed.wallet) stored = null;
+    return stored && (!seed || stored.block > seed.block) ? stored : seed;
+  }
+  async function cbbSync(head) {
+    var C = cbb, from = C.block + 1;
+    if (from > head) return;
+    var bl = await getLogs({ address: C.extended, topics: [C.batch_topic] }, from, head);
+    var found = [];
+    for (var k = 0; k < bl.length; k += 40) {
+      var part = bl.slice(k, k + 40);
+      var txs = await batch(part.map(function (l) { return ["eth_getTransactionByHash", [l.transactionHash]]; }));
+      part.forEach(function (l, j) {
+        var lv = cbbLeaves(txs[j].input, C.key);
+        if (Object.keys(lv).length) found.push([hexNum(l.blockNumber), lv]);
+      });
+      setText("cbb-sync", "Дочитываю батчи: " + Math.min(k + 40, bl.length) + " из " + bl.length + ".");
+    }
+    var blocks = found.length ? await batch(found.map(function (f) { return ["eth_getBlockByNumber", ["0x" + f[0].toString(16), false]]; })) : [];
+    var x = C.xten, u = C.usdc;
+    found.forEach(function (f, i) {
+      var ts = hexNum(blocks[i].timestamp), lv = f[1];
+      var nx = CBB_XTEN in lv ? lv[CBB_XTEN] : x, nu = 0 in lv ? lv[0] : u, dx = nx - x, du = nu - u;
+      if (Math.abs(dx) < 1e-6 && Math.abs(du) < 1e-6) return;
+      var kind = "usdc", price = null;
+      if (Math.abs(dx) >= 1e-6) {
+        var p = Math.abs(du) >= 1e-6 ? -du / dx : 0;
+        if (p > 0.02 && p < 2) {
+          kind = dx > 0 ? "buy" : "sell"; price = p;
+          var a = C.days[cbbDay(ts)] || (C.days[cbbDay(ts)] = [0, 0, 0, 0]), o = dx > 0 ? 0 : 2;
+          a[o] += Math.abs(dx); a[o + 1] += Math.abs(du);
+        } else kind = dx > 0 ? "xten_in" : "xten_out";
+      }
+      C.changes.push([f[0], ts, nx, nu, kind, price]);
+      x = nx; u = nu;
+    });
+    C.xten = x; C.usdc = u;
+    // stake: deposits, moves and unstakes with the wallet as staker, valued at each pool's latest state
+    var me = pad32(C.wallet);
+    var sl = await getLogs({ address: A.staking, topics: [[T.deposit, T.move, T.unstake], null, me] }, from, head);
+    sl.forEach(function (l) {
+      var pool = "0x" + l.topics[1].slice(26), p = C.stake.pools[pool] || (C.stake.pools[pool] = { shares: 0, assets: 0, total_assets: 0, total_shares: 0, name: null });
+      var sh = l.topics[0] === T.deposit ? units(word(l.data, 1), 18) : l.topics[0] === T.move ? -units(word(l.data, 1), 18) : -units(word(l.data, 0), 18);
+      p.shares += sh;
+      C.stake.events.push([hexNum(l.blockNumber), l.topics[0] === T.deposit ? "stake" : l.topics[0] === T.move ? "move_out" : "unstake", pool, null]);
+    });
+    var pools = Object.keys(C.stake.pools);
+    for (var q = 0; q < pools.length; q++) {
+      var ps = await getLogs({ address: A.staking, topics: [T.pool, pad32(pools[q])] }, from, head);
+      var pp = C.stake.pools[pools[q]];
+      if (ps.length) { var last = ps[ps.length - 1]; pp.total_assets = units(word(last.data, 0), 6); pp.total_shares = units(word(last.data, 1), 18); }
+      pp.assets = pp.total_shares ? pp.shares * pp.total_assets / pp.total_shares : 0;
+      if (!pp.name && state && state.pools && state.pools[pools[q]] && state.pools[pools[q]].name) pp.name = state.pools[pools[q]].name;
+    }
+    C.block = head;
+    try { localStorage.setItem(CBB_KEY, JSON.stringify(C)); } catch (e) { /* storage unavailable */ }
+  }
+  function cbbRender() {
+    var C = cbb;
+    if (!C) return;
+    var w = $("cbb-wallet"); w.textContent = C.wallet; w.href = EXPLORER + C.wallet;
+    var last = C.changes[C.changes.length - 1];
+    setText("cbb-xten", fmt(C.xten)); setText("cbb-usdc", "$" + fmt(C.usdc));
+    setText("cbb-xten-sub", last ? "изменение " + fmtTime(last[1] * 1000, true) : "");
+    var days = Object.keys(C.days).sort();
+    var tb = 0, tbu = 0, ts_ = 0, tsu = 0;
+    days.forEach(function (d) { var a = C.days[d]; tb += a[0]; tbu += a[1]; ts_ += a[2]; tsu += a[3]; });
+    setText("cbb-usdc-sub", tb ? "куплено " + fmtXten(tb) + " по $" + fmt(tbu / tb, 4) + (ts_ ? ", продано " + fmtXten(ts_) + " по $" + fmt(tsu / ts_, 4) : "") : "");
+    var stake = 0, names = [];
+    Object.keys(C.stake.pools).forEach(function (p) {
+      var o = C.stake.pools[p];
+      if (o.assets > 0.01) { stake += o.assets; names.push(p.toLowerCase() === A.pool.toLowerCase() ? "общий пул" : (o.name || shortAddr(p))); }
+    });
+    setText("cbb-stake", fmt(stake)); setText("cbb-stake-sub", names.length ? names.join(", ") : "нет");
+    setText("cbb-total", fmt(C.xten + stake));
+    var rows = days.slice(-14).reverse().map(function (d) {
+      var a = C.days[d];
+      return "<tr><td>" + d.slice(8, 10) + "." + d.slice(5, 7) + "</td><td class=\"r\">" + (a[0] ? fmt(a[0]) : "—") + "</td><td class=\"r\">" + (a[0] ? "$" + fmt(a[1] / a[0], 4) : "—") +
+        "</td><td class=\"r\">" + (a[2] ? fmt(a[2]) : "—") + "</td><td class=\"r\">" + (a[2] ? "$" + fmt(a[3] / a[2], 4) : "—") + "</td><td class=\"r\">" + (a[0] - a[2] >= 0 ? "+" : "−") + fmt(Math.abs(a[0] - a[2])) + "</td></tr>";
+    });
+    $("cbb-days").innerHTML = rows.join("") || "<tr><td colspan=\"6\">Сделок нет</td></tr>";
+    var ch = C.changes.slice(-15).reverse().map(function (c, i, arr) {
+      var prev = C.changes[C.changes.length - 2 - i];
+      var dx = prev ? c[2] - prev[2] : c[2], du = prev ? c[3] - prev[3] : c[3];
+      return "<tr><td>" + fmtTime(c[1] * 1000, true) + "</td><td>" + (CBB_KIND[c[4]] || c[4]) + "</td><td class=\"r\">" + (dx >= 0 ? "+" : "−") + fmt(Math.abs(dx)) +
+        "</td><td class=\"r\">" + (c[5] ? "$" + fmt(c[5], 4) : "—") + "</td><td class=\"r\">" + (du >= 0 ? "+" : "−") + fmt(Math.abs(du), 2) + "</td><td class=\"r\">" + fmt(c[2]) + "</td><td class=\"r\">" + fmt(c[3], 2) + "</td></tr>";
+    });
+    $("cbb-changes").innerHTML = ch.join("") || "<tr><td colspan=\"7\">Изменений нет</td></tr>";
+  }
+  async function cbbRefresh() {
+    if (cbbBusy) return;
+    cbbBusy = true;
+    try {
+      if (!cbb) { cbb = await cbbLoad(); if (!cbb) { setText("cbb-sync", "Снимок cbb.json не загрузился."); return; } cbbRender(); }
+      var head = hexNum(await rpc("eth_blockNumber", [])) - 5;
+      await cbbSync(head);
+      cbbRender();
+      setText("cbb-sync", "Прочитано до блока " + fmt(cbb.block) + ".");
+    } catch (e) {
+      setText("cbb-sync", "Arc RPC не ответил, повтор через минуту" + (cbb ? "; данные до блока " + fmt(cbb.block) : "") + ".");
+    } finally { cbbBusy = false; }
+  }
+
   function init() {
     var list = $("addr-list");
     ADDR_LABELS.forEach(function (p) {
@@ -1443,6 +1599,8 @@ footer { display: flex; flex-direction: column; gap: 6px; }
     setInterval(function () { if (!document.hidden) refresh(); }, REFRESH_MS);
     setInterval(tickStatus, 5000);
     refresh();
+    cbbRefresh();
+    setInterval(function () { if (!document.hidden) cbbRefresh(); }, REFRESH_MS);
   }
 
   init();
