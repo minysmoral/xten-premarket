@@ -1,0 +1,48 @@
+name: Refresh CBB wallet snapshot
+
+# Every hour, append the newest Arc batches to staking/cbb.json (CBB's Extended balances and
+# stake), so the staking page has little to read itself on a first visit.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+# shared with the daily staking snapshot: the two never push at the same time
+concurrency:
+  group: staking-seed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build CBB snapshot
+        run: python3 staking/build_cbb.py
+
+      - name: Commit if changed
+        id: commit
+        run: |
+          if git diff --quiet -- staking/cbb.json; then
+            echo "No change in staking/cbb.json"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add staking/cbb.json
+          git commit -m "Refresh CBB wallet snapshot ($(date -u '+%Y-%m-%d %H:%M UTC'))"
+          for i in 1 2 3; do git push && break; git pull --rebase origin main; done
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Request a Pages build
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds" || echo "Pages build request failed; the push may still trigger one"
